@@ -128,7 +128,7 @@ function mp_test_tick()
         with (all)
         {
             var onm = object_get_name(object_index);
-            if (string_pos("obj_", onm) == 1 && string_pos("event", onm) > 0 && variable_instance_exists(id, "con"))
+            if (string_pos("obj_", onm) == 1 && string_pos("obj_mp_", onm) != 1 && object_index != obj_mainchara && variable_instance_exists(id, "con") && (string_pos("event", onm) > 0 || string_pos("scene", onm) > 0 || con != 0))
                 evs += " " + onm + ":" + string(con);
         }
         mp_log("[watch] " + room_get_name(room) + " plot=" + string(global.plot) + " party=" + string(global.char[0]) + string(global.char[1]) + string(global.char[2]) + " interact=" + string(global.interact) + " susieblock=" + string(instance_number(obj_npc_susiedark)) + " battle=" + string(instance_exists(obj_battlecontroller)) + " xy=" + (instance_exists(obj_mainchara) ? string(obj_mainchara.x) + "," + string(obj_mainchara.y) : "-") + " enemies=" + string(instance_number(obj_chaseenemy)) + " gold=" + string(global.gold) + " flag500=" + string(global.flag[500]) + evs);

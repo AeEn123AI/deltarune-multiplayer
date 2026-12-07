@@ -127,6 +127,7 @@ function mp_battle_created()
 {
     if (!mp_on())
         return;
+    mp_log("BATTLE-START enc=" + string(global.encounterno) + " room=" + room_get_name(room) + " plot=" + string(global.plot) + " special=" + string(global.specialbattle) + " pulled=" + string(global.mp_battle_pulled) + " sst=" + string(global.mp_sstate));
     mp_battle_reset();
     mp_test_battle_created();
     global.mp_b_active = 1;
@@ -147,6 +148,7 @@ function mp_battle_created()
 
 function mp_battle_ended()
 {
+    mp_log("BATTLE-END enc=" + string(global.mp_bid) + " turns=" + string(global.mp_bturn) + " room=" + room_get_name(room) + " plot=" + string(global.plot));
     if (global.mp_scenes_killed)
     {
         global.mp_scenes_killed = 0;

@@ -11,7 +11,7 @@ Usage: flow.py <scenario> [options]   (see SCENARIOS below / --help)
 import argparse, os, re, subprocess, sys, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SAVEDIR = os.path.expanduser("~/.wine-dr/drive_c/users/ai/AppData/Local/DELTARUNE")
+SAVEDIR = os.path.join(os.environ.get("WINEPREFIX") or os.path.expanduser("~/.wine-dr"), "drive_c/users/ai/AppData/Local/DELTARUNE")
 
 
 class Game:

@@ -7,7 +7,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 CH=$1; SECS=$2; HT=$3; CT=$4; NC=${5:-1}
 OUT=${MPTEST_OUT:-$ROOT/work/test}
 mkdir -p "$OUT"; rm -f "$OUT"/*.log "$OUT"/*.png
-rm -f ~/.wine-dr/drive_c/users/ai/AppData/Local/DELTARUNE/multiplayer.ini
+rm -f ${WINEPREFIX:-$HOME/.wine-dr}/drive_c/users/ai/AppData/Local/DELTARUNE/multiplayer.ini
 if [ -z "$NOBUILD" ]; then
   "$ROOT/patcher/bin/out/drm-patcher" "$ROOT/DELTARUNE/chapter${CH}_windows/data.win" "$ROOT/build/ch$CH.win" "$ROOT/mod" "$CH" | tail -2
 fi

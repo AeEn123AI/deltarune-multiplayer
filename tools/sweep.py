@@ -25,7 +25,7 @@ def run(cmd, **kw):
 
 
 BUILD = os.environ.get("SWEEP_BUILD", "build")  # "buildv" = the vanilla test variant (tools/buildv.sh)
-PREFIX = os.path.expanduser("~/.wine-dr")
+PREFIX = os.environ.get("WINEPREFIX") or os.path.expanduser("~/.wine-dr")
 
 
 def game(disp, ch, args, log):
@@ -74,7 +74,7 @@ def main():
     # scenarios: killed games leak sockets and handles into the wineserver, which slows
     # every later game down. (~/.wine-dr-pN: `cp -al ~/.wine-dr`, with its own save folder.)
     if a.pair:
-        PREFIX = os.path.expanduser(f"~/.wine-dr-p{a.pair}")
+        PREFIX = PREFIX + f"-p{a.pair}"
     d0 = 91 + (a.clients + 1) * a.pair
     port = str(27000 + a.pair * 1000)
 
