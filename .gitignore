@@ -10,3 +10,4 @@ patcher/obj/
 *.ini
 multiplayer_crash.txt
 __pycache__/
+.utmt/

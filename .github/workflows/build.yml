@@ -1,0 +1,78 @@
+name: Build
+
+# Builds the patcher for Linux + Windows and packages the release zips (tools/package.sh)
+# on every push and PR. Pushing a v* tag also creates a DRAFT release with the zips;
+# its notes come from RELEASE-<tag>.md if that file exists.
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # UndertaleModTool commit the patcher is built against ("Bump version to 0.9.2.0")
+  UTMT_REF: f43e12c445c37d50dc6244caa12ccab232983f3f
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check out UndertaleModTool
+        uses: actions/checkout@v4
+        with:
+          repository: UnderminersTeam/UndertaleModTool
+          ref: ${{ env.UTMT_REF }}
+          path: .utmt
+          submodules: recursive
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Package
+        run: tools/package.sh "$GITHUB_WORKSPACE/.utmt"
+
+      - name: Smoke test
+        run: |
+          set -e
+          cd build/package/DeltaruneMultiplayer-linux
+          ./drm-patcher > out.txt 2>&1 || true
+          cat out.txt
+          grep -q "drm-patcher" out.txt
+          test -f ../DeltaruneMultiplayer-windows/drm-patcher.exe
+          test -f mod/objects.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DeltaruneMultiplayer
+          path: dist/*.zip
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: DeltaruneMultiplayer
+          path: dist
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          NOTES=(--generate-notes)
+          [ -f "RELEASE-$TAG.md" ] && NOTES=(--notes-file "RELEASE-$TAG.md")
+          gh release create "$TAG" dist/*.zip --draft --title "$TAG" "${NOTES[@]}"
