@@ -137,6 +137,7 @@ function mp_battle_created()
     global.mp_bwait_turn = 0;
     global.mp_bwait_since = current_time;
     global.mp_tension_b0 = global.tension;
+    mp_sb_battle_created();
     mp_compute_owners();
     mp_send_tdone(0, 0);
     if (global.mp_role == 1)
@@ -154,6 +155,7 @@ function mp_battle_ended()
         global.mp_scenes_killed = 0;
         global.mp_postbattle = 120;
     }
+    mp_sb_battle_ended();
     global.mp_b_active = 0;
     mp_battle_clear_buffers();
     global.mp_tgo_stash = -1;

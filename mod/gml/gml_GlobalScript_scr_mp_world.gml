@@ -633,7 +633,7 @@ function mp_kill_scenes()
                 instance_destroy();
             }
         }
-        else if (string_pos("obj_", nm) == 1 && (string_pos("scene", nm) > 0 || string_pos("event", nm) > 0) && string_pos("obj_mp_", nm) != 1)
+        else if (mp_story_obj_name(nm))
         {
             global.mp_scenes_killed = 1;
             instance_destroy();
@@ -665,7 +665,7 @@ function mp_postbattle_tick()
     }
     // A story event of this room that survived the battle carries on after it: let it finish
     // (it is the one that moves the story on); only if it stays stuck is the room rebuilt.
-    if (mp_room_event_active() && global.mp_postbattle_waits < 20)
+    if ((mp_room_event_active() && global.mp_postbattle_waits < 20) || (mp_sb_unsettled_here() && global.mp_postbattle_waits < 240))
     {
         global.mp_postbattle_waits += 1;
         global.mp_postbattle = 30;
@@ -851,6 +851,7 @@ function mp_on_save_loaded()
     if (global.mp_gameover && mp_on() && global.mp_role == 2)
         global.mp_goto_timer = 180;
     global.mp_gameover = 0;
+    mp_sb_clear("save loaded");
 }
 
 function mp_vars_tick()
@@ -1311,6 +1312,18 @@ function mp_story_set(n)
 // also moves the clients to the host, entering the room again) and the host re-enters the room.
 function mp_story_reenter(msg, xx, yy)
 {
+    // The room's story (and its battle) is meant to play again.
+    mp_sb_clear("story tool");
+    if (mp_on())
+    {
+        mp_begin(37);
+        mp_wu16(0);
+        mp_ws16(0);
+        mp_wval(0);
+        mp_wu8(0);
+        mp_wu8(255);
+        mp_send();
+    }
     if (global.mp_role == 1)
         mp_vars_send_full(-1);
     else

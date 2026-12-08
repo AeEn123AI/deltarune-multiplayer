@@ -156,6 +156,11 @@ function mp_send_pull_to(kind, sock)
     for (var i = 0; i < 3; i++)
         mp_wu8(party[i]);
     mp_wu8(dz);
+    // Battle pulls: whether it is a story battle (GitHub #1/#2: those are never joined twice).
+    var story = 0;
+    if (kind == 1)
+        story = (global.mp_b_active && global.mp_b_pulled) ? global.mp_b_story : global.mp_enc_story;
+    mp_wu8(story);
     if (is_struct(sock))
         mp_send_to(sock);
     else
@@ -190,6 +195,11 @@ function mp_sync_recv(type, from, b)
         global.mp_bwait_names_time = current_time;
         return;
     }
+    if (type == 37) // a story battle started / was won / settled / was lost somewhere
+    {
+        mp_sb_recv(from, b);
+        return;
+    }
     if (type == 36) // an overworld enemy was touched in the sender's game
     {
         var grm = buffer_read(b, buffer_u16);
@@ -220,11 +230,19 @@ function mp_sync_recv(type, from, b)
         for (var i = 0; i < 3; i++)
             party[i] = buffer_read(b, buffer_u8);
         var pdz = buffer_read(b, buffer_u8);
+        var pstory = buffer_read(b, buffer_u8);
         if (is_array(global.mp_pull) && global.mp_pull[0] == 1 && kind != 1)
             return; // a pending battle pull wins
         if (!mp_room_ok(rm))
             return;
-        global.mp_pull = [kind, from, rm, px, py, enc, plot, 0, entry, party, pdz];
+        if (kind == 1 && mp_sb_pull_repeat(rm, enc, plot, pstory))
+        {
+            mp_log("battle pull dropped: story battle enc=" + string(enc) + " in " + room_get_name(rm) + " was already won (their plot " + string(plot) + ", mine " + string(global.plot) + ")");
+            return;
+        }
+        if (kind == 1 && pstory)
+            mp_sb_set(rm, enc, plot, from, 1);
+        global.mp_pull = [kind, from, rm, px, py, enc, plot, 0, entry, party, pdz, pstory];
         mp_log("got pull kind=" + string(kind) + " from=" + string(from) + " sst=" + string(global.mp_sstate) + " ia=" + string(global.interact));
         mp_sync_try_pull();
         return;
@@ -250,6 +268,9 @@ function mp_sync_recv(type, from, b)
             {
                 global.mp_warp_mus = from;
                 global.mp_warp_reenter = mp_dz_take(edz) || (rm2 == room && global.plot > global.mp_room_plot);
+                // (Entering a room again here also does what the post-battle rebuild was waiting for.)
+                if (rm2 != room || global.mp_warp_reenter)
+                    global.mp_postbattle = 0;
                 mp_warp(rm2, ex, ey, 0);
             }
         }
@@ -468,6 +489,8 @@ function mp_sync_try_pull()
         global.mp_sstate = 0;
         global.encounterno = p[5];
         global.mp_battle_pulled = 1;
+        global.mp_b_story = p[11];
+        global.mp_b_lead = from;
         mp_notify("Joining " + global.mp_pname[from] + "'s battle!");
         global.mp_warp_mus = from;
         global.mp_warp_reenter = dz_changed;
@@ -529,7 +552,7 @@ function mp_ch1_event_scan()
     with (all)
     {
         var nm = object_get_name(object_index);
-        if (string_pos("obj_", nm) == 1 && string_pos("event", nm) > 0 && variable_instance_exists(id, "con"))
+        if (mp_story_obj_name(nm) && variable_instance_exists(id, "con"))
         {
             if (is_real(con))
             {
@@ -609,6 +632,7 @@ function mp_sync_tick()
         global.mp_room_calm = 1;
     if (is_array(global.mp_pull))
         mp_sync_try_pull();
+    mp_sb_tick();
 
     if (battle && global.mp_battle_pulled && mp_cutscene_master_exists() && !variable_global_exists("mp_scene_in_battle_logged"))
     {

@@ -42,6 +42,16 @@ mp_heart_draw_down();
 @end
 #chapters all
 
+;; Every battle (in every chapter) starts by creating obj_encounterbasic, directly or through
+;; scr_battle (the creator is taken from the call stack). A second battle in a game that was pulled into one, or
+;; a story battle that was already won, does not start (GitHub #1/#2, scr_mp_story).
+@prepend gml_Object_obj_encounterbasic_Create_0
+if (mp_encounter_start())
+{
+    instance_destroy();
+    exit;
+}
+
 ;; Battle lifecycle.
 @append gml_Object_obj_battlecontroller_Create_0
 mp_battle_created();

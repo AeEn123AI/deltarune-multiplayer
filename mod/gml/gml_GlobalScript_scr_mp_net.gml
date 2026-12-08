@@ -664,6 +664,7 @@ function mp_handle_link(type, sender, b, p)
         }
         mp_send_pinfo(pid);
         mp_vars_send_full(p);
+        mp_sb_send_all(p);
         mp_send_pos(1, p);
         // Joining while I'm in a battle: come and join it (from the next turn).
         if (global.mp_battle_seen && mp_in_battle_scene())

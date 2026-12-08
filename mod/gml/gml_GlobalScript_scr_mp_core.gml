@@ -5,7 +5,7 @@ function mp_init()
     if (variable_global_exists("mp_inited"))
         return;
     global.mp_inited = 1;
-    global.mp_version = 3;
+    global.mp_version = 4;
     global.mp_chapter = __CHAPTER__;
     global.mp_frame = 0;
     global.mp_notes = ds_list_create();
@@ -31,6 +31,7 @@ function mp_init()
     mp_config_load();
     mp_world_init();
     mp_sync_init();
+    mp_sb_init();
     mp_battle_init();
     mp_ui_init();
     global.mp_resumed = 0;

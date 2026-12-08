@@ -31,6 +31,8 @@
 //   staleplot:<a>:<b>  when the plot reaches a (outside battles), set it back to b once
 //   noenemysync     (test of the touched-enemy sync) don't share touched overworld enemies
 //   nomono          (test of the stale-plot guard) accept a lower plot from the others
+//   crown:<n>       Chapter 1 K. Round: its crown meter starts at n (an ACT then knocks the crown off)
+//   botact          bot: Kris always picks ACT and its second action (Chapter 1 battle menu)
 
 function mp_test_has(tok)
 {
@@ -205,6 +207,19 @@ function mp_test_tick()
             mp_battle_force_start();
         }
     }
+    // crown:<n>: K. Round's crown meter starts at n (set in every game, so the battles stay identical)
+    if (mp_test_has("crown") && asset_get_index("obj_checkers_enemy") >= 0)
+    {
+        with (asset_get_index("obj_checkers_enemy"))
+        {
+            if (!variable_instance_exists(id, "mp_crown_set") && variable_instance_exists(id, "crown"))
+            {
+                mp_crown_set = 1;
+                crown = max(crown, real(mp_test_arg("crown")));
+                mp_log("[test] K. Round crown set to " + string(crown));
+            }
+        }
+    }
     if (mp_test_has("numtest") && global.mp_test_timer == 60)
     {
         var bb = buffer_create(8, buffer_fixed, 1);
@@ -368,6 +383,16 @@ function mp_test_input()
         if ((f mod 6) == 0)
         {
             var menu = global.myfight == 0 && global.mnfight == 0;
+            // botact: Kris picks ACT, then the second action (Chapter 1 menu: bmenuno 0 -> 11 -> 9)
+            if (menu && mp_test_has("botact") && global.char[global.charturn] == 1)
+            {
+                var bm = global.bmenuno;
+                if ((bm == 0 && global.bmenucoord[0][global.charturn] != 1) || (bm == 9 && global.bmenucoord[9][global.charturn] != 1))
+                    global.input_pressed[1] = 1;
+                else
+                    global.input_pressed[4] = 1;
+                return;
+            }
             if (menu && mp_test_has("botrand"))
             {
                 var r = mp_test_rand(10);
