@@ -100,6 +100,9 @@ Handy things:
 * Players are in the same world (Light / Dark) as whoever they join or are pulled to.
 * An overworld enemy someone touched is gone for everyone afterwards (until you leave that
   room and come back, as in the normal game).
+* A boss or other story battle happens once for everyone. If you were pulled into someone
+  else's boss fight, you watch the scene after it (their dialogue is shown) and are then moved
+  to where it ends, like after a cutscene.
 
 If the story gets stuck (a cutscene that never finishes, a character blocking the way for
 good), the F9 menu has softlock tools:
@@ -136,7 +139,8 @@ video or state.
 | Walking around | Your room, position and current sprite, ~10×/s and only when they change (unreliable, latest wins). Others draw you as a smoothly interpolated "ghost". |
 | Story state | `plot`, flags (≥60), items, key items, equipment, gold, party, HP/stats. Changes are scanned every 2 frames and sent as small deltas. The full state goes out once on join. A player who loads a save re-fetches the host's state, and a host who loads pushes theirs to everyone. |
 | Cutscene | If `global.interact` goes non-zero without the player pressing Z on something (or a door hands straight over to it), it may be a story cutscene. It counts once a new cutscene controller appears or the story progresses within 20 frames, or if it lasts over 4 s (so "you can't go that way" messages don't pull anyone). Others are warped to where it triggered, with the story progress from just before it, so the same cutscene starts in their game; for cutscenes that start on entering a room they enter that room too. Story changes are held back while this is decided, so they can't stop the cutscene from triggering for the others. A player busy with their own cutscene joins afterwards if the other one is still going; pulls from earlier in the story than you are are ignored. If it still doesn't trigger, they watch frozen, see the leader's dialogue, and are released when it ends (or when the leader is walking around again). `obj_choicer_neo` answers follow the leader. |
-| Battle start | The initiator's encounter number is sent. Others start the same encounter (same music and "!" intro, same party) through an invisible `obj_testoverworldenemy`. Players busy in their own cutscene join after it ends. Late joiners enter at the start of the next turn. |
+| Battle start | The initiator's encounter number is sent. Others start the same encounter (same music and "!" intro, same party) through an invisible `obj_testoverworldenemy`. Players busy in their own cutscene join after it ends. Late joiners enter at the start of the next turn. A game that was pulled into a battle never starts a second one (its own copy of the story is removed). |
+| Story battles | A battle started by the story (a boss) rather than an overworld enemy is recorded for everyone: room, encounter, story progress and who started it. Until that player's story after the fight has finished, the fight is not started again anywhere (also not by a room that is entered again), and pulls into it are ignored. Pulled players watch the leader's post-battle scene. |
 | Battle menu | The player who owns the character whose turn it is drives the menu. Their button presses, with the original frame spacing (at least 5 frames apart, so a press the menu would ignore as too early is never accepted in someone else's replay), are replayed in everyone's game, so every game's menu state machine (TP, items, ACT partners, going back with X) stays identical. |
 | Attack timing | Each player presses only for their own character's bolts. Results are shared, and remote bolts wait for their owner's result. Damage is computed identically from the points. |
 | Randomness | `random_set_seed` with the same seed at the start of the attack phase, enemy dialogue phase and bullet phase. |
@@ -150,7 +154,7 @@ One UDP socket. Each datagram (≤1200 bytes) carries a cumulative ack plus a 32
 selective-ack field and any number of records. Reliable records are retransmitted with an
 RTT-based timeout and back-off, at most 4 datagrams per frame. Unreliable records (positions)
 replace older queued ones and are dropped if they arrive out of order. The host is the hub and
-forwards everything to the other players. Protocol version 2 (older versions can't join). Peers time out after 30 s of silence.
+forwards everything to the other players. Protocol version 4 (older versions can't join). Peers time out after 30 s of silence.
 
 ### Source layout
 
@@ -204,6 +208,11 @@ a game crashes.
   (3 players) are pulled into a running battle.
 * **Battles** (`tools/regress.sh`): 3 players in chapters 1–5, battle state identical every
   turn; earlier also ~500 ms RTT, 5% loss, 64 kbit/s.
+* **Boss fights happen once** (`tools/bossonce.sh`, `tools/bosscheck.py`): the host walks into a
+  boss's scene, the others are elsewhere and get pulled in; bots play the scene and the fight
+  (K. Round is won by knocking its crown off). Every player must fight it exactly once, nobody
+  crashes, and everyone ends at the same story point. Chapter 1 bosses and Chapter 2 bosses,
+  2 and 3 players, with 250 ms delay and 5% loss, and with a player joining during the fight.
 
 ## Known limitations
 
@@ -212,9 +221,11 @@ a game crashes.
   sync). Cutscenes that depend on a player's exact route may not trigger in the other
   games; those players watch frozen (seeing the leader's dialogue) until it ends and are
   then moved to the leader.
-* Boss battles with heavily scripted mechanics haven't been played through in multiplayer.
-  Turn-end snapshots fix up HP, TP, mercy and defeated enemies, but other enemy-specific
-  state could still drift.
+* Most boss battles with heavily scripted mechanics haven't been played through in multiplayer
+  by a human (the bots play them in tests). Turn-end snapshots fix up HP, TP, mercy and
+  defeated enemies, but other enemy-specific state could still drift.
+* If you were pulled into someone's boss fight you see their scene after the fight as text
+  (watching), not played out in your own game.
 * Remote players' text boxes advance on their own, so players can be a few seconds apart.
   The turn barrier brings everyone back together each turn.
 * Everyone must run the same chapter and the same mod version (checked on join).

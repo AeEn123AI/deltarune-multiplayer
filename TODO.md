@@ -5,6 +5,114 @@ Port forwarding (UDP 26510) stays the way to play online; no relay server.
 
 * F7 / "Stop all music and sounds" (F9 menu): `audio_stop_all()`, for when the music desyncs; rooms start their song again on the next room entry (2026-10-11).
 
+## User test report 7 (GitHub #1 and #2: boss fights start twice / again after winning), 2026-12-01
+
+Both by DimonOmel24 on GitHub:
+
+> **#1 K. Round boss fight can trigger twice or cause a softlock (Chapter 1).** During the encounter, one of the following can occur: the boss fight starts twice; the game gets softlocked and players cannot progress. [...] Players should be able to knock off K. Round's crown, complete the encounter, and continue the game normally. (Two players.)
+>
+> **#2 Boss fights can repeatedly restart after being completed in multiplayer.** After a boss fight is completed, the battle sometimes starts again instead of allowing the game to continue normally. This can happen more than once, resulting in the same boss fight playing two or even three times. Repeated encounters can eventually cause a softlock. [...] does not appear to be limited to a specific boss.
+
+### Reproduced (v0.2.1 code, before the fix)
+
+New test scripts: `tools/kround.sh <out> <secs> <nclients>` (both players at plot 59 in `room_field_checkers7`, the save-point room before K. Round; the host walks right into `room_field_checkersboss`, the others stay behind and are pulled in) and `tools/boss.sh` (any room/tokens). New log lines `BATTLE-START` / `BATTLE-END` (`mp_battle_created` / `mp_battle_ended`, test logging only). Full logs of the runs below: `tools/testdata/report7/`.
+
+**#1, K. Round, 2 players** (`tools/kround.sh work/kr1 360 1`): reproduced on the first try, and the same with 3 players (`kr3`, both clients). The client follows the host's K. Round scene in its own game, the host's battle starts first and pulls it in, and then the client's own scene starts encounter 12 a second time on top of the running battle:
+
+```
+client1 [MPD f=1449] BATTLE-START enc=12 room=room_field_checkersboss plot=59 special=0 pulled=1   (the host's battle)
+client1 [MPD f=1919] BATTLE-START enc=12 room=room_field_checkersboss plot=59 special=3 pulled=1   (its own copy of the scene)
+client1 [MPCRASH] chapter 1, room room_field_checkersboss, plot 59 [...] obj_checkers_enemy: Variable obj_checkers_enemy.rtimer not set before reading it
+host: "WAITING FOR P2..." for good (softlock)
+```
+Screenshot `tools/testdata/report7/kr1_client_two_kround_60s.png`: two K. Rounds and the walking overworld party drawn in the client's battle.
+
+Cause: K. Round's whole sequence (scene, battle at `con` 18, the long scene after it with Susie leaving, `plot = 60` at the very end) is one object, `obj_checker_animtest`. The mod only removes story controllers named `obj_*event*` / `obj_*scene*` (or running a cutscene master) when a player is pulled into a battle, so this one kept running under the battle and started its own fight.
+
+**#2, any boss, 2 players.** Every boss's "the fight is over" state is written only at the end of the scene *after* the battle, in the game of the player who started it (Chapter 1: `plot` 30, 31, 36, 45, 60, 130, 154, 175, 240 for the bosses below). Until then, any fresh copy of the room's event starts the whole thing again. The mod made such copies: a pulled player whose own scene was cut short gets the room rebuilt 2 seconds after the battle (report 4 fix), and rooms are also rebuilt by the plot refresh, F8, or by simply walking back in. Reproduced with the Chapter 1 K. Round rematch (`obj_rurus_checker_event`, enc 27, a name the mod already handled): `tools/boss.sh work/rr1 300 1 "party,room:room_cc_6f,plot:174,pos:400:200,walk:r:150:100,mash,bot,botrand,weak,watchplot,log,check" "party,room:room_cc_6f,plot:174,pos:200:200,mash,bot,botrand,weak,wander,watchplot,log,check"`:
+
+```
+host    [f=1196] BATTLE-START enc=27 room=room_cc_6f plot=174 special=3 pulled=0     (the real fight)
+client1 [f=1105] BATTLE-START enc=27 plot=174 pulled=1
+client1 [f=1547] rebuilding the room after a battle that cut my scene short      (host still in Rouxls' scene, plot 174)
+client1 [f=2476] BATTLE-START enc=27 room=room_cc_6f plot=174 special=3          (the rebuilt room's event started it again)
+host    [f=2564] got pull kind=1 from=1                                          (host already at plot 175)
+host    [f=2609] BATTLE-START enc=27 room=room_cc_6f plot=175 pulled=1           (the boss again for everyone)
+```
+The two games also ended in different rooms. With more players or a longer scene after the battle this repeats (the next rebuild restarts it again), which matches "two or three times".
+
+### Fix (`gml/scr_mp_story`, protocol v4)
+
+* A battle starts by creating `obj_encounterbasic` (directly or through `scr_battle`), or, for four story controllers (Chapter 1 Lancer in the prison and Susie & Lancer, Chapter 2 Berdly and Rouxls' tunnel), by creating `obj_battlecontroller` directly. Both Creates now ask `mp_encounter_start()` / `mp_battlectl_start()`, which find who created them from the call stack (`other` isn't the creator there). (The second entry point was found by the boss suite: Susie & Lancer and the prison Lancer still repeated after the first version of the fix.)
+* **One battle per pulled game:** while I've been pulled into someone's battle, only the mod's own encounter may start (log `BATTLE-BLOCKED ... I was pulled into a battle`); the story controller that tried is removed.
+* **Story battle records** (message 37, relayed by the host, sent to joiners): room, encounter, plot, leader; state running, won, settled (the leader has been walking around freely for 2 s after the battle, its story changes sent). Battles started by overworld enemies or by the mod are not story battles. While a won story battle is not settled (and 10 s after): the same encounter in that room isn't started again (`BATTLE-BLOCKED ... already won`, the room is rebuilt cleanly), battle pulls for it are ignored (`battle pull dropped`; also from a player who is behind in the story), and players other than the leader have the room's story-battle controllers removed when they are in that room. Records go when the story is rewound past them, on loading a save, on Game Over (the fight is replayed after Continue), when a story tool is used, or when the leader leaves.
+* **After a pulled story battle** the player watches the leader's post-battle scene (as for cutscenes: the leader's dialogue, frozen, F8 twice frees) and is moved to where it ends. The post-battle room rebuild waits until the battle has settled.
+* Story-battle controllers that don't match the old naming are listed per chapter and removed when pulled into a battle; Chapter 1's "story event still running" check includes them too (K. Round).
+* New test tokens `crown:<n>` (K. Round's crown meter starts at n) and `botact` (the bot's Kris picks ACT, second action), so a test can win K. Round by knocking the crown off, as a player does.
+
+### Story battles in Chapters 1-5 and how they are guarded
+
+All battle starters were found from the decompiled code (objects that set `global.encounterno`, call `scr_battle` or create `obj_encounterbasic`; `tools/battletable.py`). Generic guards above apply to **every** battle; the table lists the story controllers (also removed when a player is pulled into the fight).
+
+| Ch | Battle (encounter) | Trigger object (room) | v0.2.1: other players' copy when pulled in | Now |
+|---|---|---|---|---|
+| 1 | 12 (K.Round) | `obj_checker_animtest` (room_field_checkersboss) | **not removed** (runs on under the battle; K. Round: starts it a 2nd time) | removed when pulled in; restart blocked until settled |
+| 1 | 2 (Lancer) | `obj_darkcastle_event` (room_castle_front) | removed (name `*event*`/`*scene*`) | removed when pulled in; restart blocked until settled |
+| 1 | 9 (Hathy) | `obj_hathyfightevent` (room_field_maze) | removed (name `*event*`/`*scene*`) | removed when pulled in; restart blocked until settled |
+| 1 | 25 (JEVIL) | `obj_jokerbattleevent` (room_cc_joker) | removed (name `*event*`/`*scene*`) | removed when pulled in; restart blocked until settled |
+| 1 | 40 (King) | `obj_kingcutscene` (room_cc_kingbattle) | removed (name `*event*`/`*scene*`) | removed when pulled in; restart blocked until settled |
+| 1 | 20 (Lancer) | `obj_lancerbattle2_event` (room_cc_prisonlancer) | removed (name `*event*`/`*scene*`) | removed when pulled in; restart blocked until settled |
+| 1 | 27 (K.Round) | `obj_rurus_checker_event` (room_cc_6f) | removed (name `*event*`/`*scene*`) | removed when pulled in; restart blocked until settled |
+| 1 | 8 (Clover); 22 (Jigsawry) | `obj_scarelancerevent` (room_field3) | removed (name `*event*`/`*scene*`) | removed when pulled in; restart blocked until settled |
+| 1 | 31 (Susie, Lancer) | `obj_susieandlancer_event` (room_forest_fightsusie) | removed (name `*event*`/`*scene*`) | removed when pulled in; restart blocked until settled |
+| 1 | 3 (Dummy) | `obj_tutorialbattleevent` (room_castle_tutorial) | removed (name `*event*`/`*scene*`) | removed when pulled in; restart blocked until settled |
+| 2 | 58 (Berdly) | `obj_berdly_encounter_setup` (created by another object) | **not removed** (runs on under the battle; K. Round: starts it a 2nd time) | removed when pulled in; restart blocked until settled |
+| 2 | 60 (Spamton) | `obj_ch2_city05` (room_dw_city_spamton_alley) | removed (runs a cutscene master) | removed when pulled in; restart blocked until settled |
+| 2 | 82 (Berdly) | `obj_ch2_city_berdly` (room_dw_city_berdly) | removed (runs a cutscene master) | removed when pulled in; restart blocked until settled |
+| 2 | 52 (Tasque); 62 (Sweet, K_K, Cap'n) | `obj_ch2_cyber01` (room_dw_cyber_music_fight, room_dw_cyber_music_final) | removed (runs a cutscene master) | removed when pulled in; restart blocked until settled |
+| 2 | 83 (Mauswheel) | `obj_ch2_room_mansion_kitchen` (room_dw_mansion_kitchen) | **not removed** (runs on under the battle; K. Round: starts it a 2nd time) | removed when pulled in; restart blocked until settled |
+| 2 | 63 (Rouxls) | `obj_ch2_scene21_loop` (room_dw_mansion_acid_tunnel_loop_rouxls) | removed (name `*event*`/`*scene*`) | removed when pulled in; restart blocked until settled |
+| 2 | 59 (Queen) | `obj_ch2_scene25` (room_dw_mansion_east_4f_d) | removed (name `*event*`/`*scene*`) | removed when pulled in; restart blocked until settled |
+| 2 | 84 (GIGA Queen) | `obj_ch2_scene26` (room_dw_mansion_top) | removed (name `*event*`/`*scene*`) | removed when pulled in; restart blocked until settled |
+| 2 | 53 (Werewire) | `obj_ch2_scene9` (room_dw_cyber_intro_2) | removed (name `*event*`/`*scene*`) | removed when pulled in; restart blocked until settled |
+| 2 | 61 (Spamton NEO) | `obj_ch2_sceneex2` (room_dw_mansion_b_east) | removed (name `*event*`/`*scene*`) | removed when pulled in; restart blocked until settled |
+| 2 | 61 (Spamton NEO) | `obj_fountainkris_ch2_sideb` (room_dw_mansion_fountain) | removed (runs a cutscene master) | removed when pulled in; restart blocked until settled |
+| 3 | 121 (Tenna) | `obj_ch3_BTB06` (room_dw_snow_zone_battle) | removed (runs a cutscene master) | removed when pulled in; restart blocked until settled |
+| 3 | 133 (Tenna); 134 (Shadowguy, Tenna); 135 (Zapper, Tenna) | `obj_ch3_GSD01` (room_ch3_gameshowroom) | removed (runs a cutscene master) | removed when pulled in; restart blocked until settled |
+| 3 | 115 (?) | `obj_ch3_PTB02` (room_dw_snow_zone) | removed (runs a cutscene master) | removed when pulled in; restart blocked until settled |
+| 3 | 138 (Zapper) | `obj_room_green_room` (room_dw_green_room) | removed (runs a cutscene master) | removed when pulled in; restart blocked until settled |
+| 3 | 114 (Rouxls) | `obj_room_teevie_chef` (room_dw_teevie_chef) | removed (runs a cutscene master) | removed when pulled in; restart blocked until settled |
+| 4 | 174 (Jackenstein) | `obj_ch4_DCA08D` (room_dw_church_jackenstein) | removed (runs a cutscene master) | removed when pulled in; restart blocked until settled |
+| 4 | 160 (Hammer of Justice) | `obj_dw_church_arena` (room_dw_church_arena) | removed (runs a cutscene master) | removed when pulled in; restart blocked until settled |
+| 4 | 150 (Guei) | `obj_dw_church_darkmaze` (room_dw_church_darkmaze) | removed (runs a cutscene master) | removed when pulled in; restart blocked until settled |
+| 4 | 157 (Wicabel, Organikk) | `obj_dw_churchb_gallery` (room_dw_churchb_gallery) | removed (runs a cutscene master) | removed when pulled in; restart blocked until settled |
+| 4 | 176 (???); 186 (???) | `obj_dw_churchb_nongerson` (room_dw_churchb_nongerson) | removed (runs a cutscene master) | removed when pulled in; restart blocked until settled |
+| 4 | 155 (Winglade) | `obj_dw_churchb_prophecyencounter` (room_dw_churchb_prophecyencounter) | removed (runs a cutscene master) | removed when pulled in; restart blocked until settled |
+| 4 | 177 (Titan Spawn) | `obj_dw_churchc_titanclimb1_post` (room_dw_churchc_titanclimb1_post) | removed (runs a cutscene master) | removed when pulled in; restart blocked until settled |
+| 4 | 175 (Titan) | `obj_dw_churchc_titanclimb2_post` (room_dw_churchc_titanclimb2_post) | removed (runs a cutscene master) | removed when pulled in; restart blocked until settled |
+| 5 | 225 (Flowery) | `obj_ch5_DW29` (created by another object) | removed (runs a cutscene master) | removed when pulled in; restart blocked until settled |
+| 5 | 222 (Blue, Yellow) | `obj_ch5_DWCL03` (room_dw_fcastle_yellowjail) | removed (runs a cutscene master) | removed when pulled in; restart blocked until settled |
+| 5 | 221 (Orange, Green) | `obj_ch5_DWCR03` (room_dw_fcastle_green_orange_battle) | removed (runs a cutscene master) | removed when pulled in; restart blocked until settled |
+| 5 | 223 (Seth, ???) | `obj_dw_cliff_sethaqua_battle` (room_dw_cliff_sethaqua_battle) | removed (runs a cutscene master) | removed when pulled in; restart blocked until settled |
+| 5 | 202 (Shi, Kawkaw) | `obj_dw_fcastle_sandtrap_shihat` (created by another object) | **not removed** (runs on under the battle; K. Round: starts it a 2nd time) | removed when pulled in; restart blocked until settled |
+| 5 | 203 (Shinobeetle); 232 (Shinobeetle) | `obj_dw_fcastle_seth_encounter` (room_dw_fcastle_seth_encounter) | **not removed** (runs on under the battle; K. Round: starts it a 2nd time) | removed when pulled in; restart blocked until settled |
+| 5 | 233 (Shi) | `obj_dw_fcastle_ultradash` (room_dw_fcastle_ultradash) | **not removed** (runs on under the battle; K. Round: starts it a 2nd time) | removed when pulled in; restart blocked until settled |
+| 5 | 220 (???) | `obj_dw_garden_aqua` (room_dw_garden_aqua) | removed (runs a cutscene master) | removed when pulled in; restart blocked until settled |
+| 5 | 224 (Pink) | `obj_dw_pink_encounter` (room_dw_pink_encounter) | removed (runs a cutscene master) | removed when pulled in; restart blocked until settled |
+| 5 | 230 (Floradinn) | `obj_dw_post_fountain_close` (room_dw_post_fountain_close) | removed (runs a cutscene master) | removed when pulled in; restart blocked until settled |
+
+Not story controllers (not listed; covered by the generic guards only): enemy ambushes and puzzle encounters each player triggers in their own game, Z-triggered fights and the dojo:
+* Chapter 1: `obj_ponman_appear` (?).
+* Chapter 2: `obj_ch2_dojo_allstarsPlaylist` (?), `obj_mazecheese` (54 (Maus); 66 (Maus); 79 (Maus)), `obj_mazepipis` (102 (Pipis)), `obj_npc_tasquemanager` (57 (Tasque, Tasque Manager)), `obj_overworld_poppup` (51 (Poppup); 88 (Poppup, Virovirokun); 101 (Poppup, Maus)), `obj_queenvaseonwheels` (102 (Pipis)).
+* Chapter 3: `obj_b2camera` (111 (Shuttah)), `obj_b3bs_watercooler` (139 (Watercooler)), `obj_b3bs_zapper_b` (139 (Watercooler)), `obj_ch2_dojo_allstarsPlaylist` (?), `obj_chaseenemy_zapper` (112 (Zapper)), `obj_dw_b3bs_rabbick_b` (126 (Ribbick)), `obj_dw_teevie_audiencepits` (112 (Zapper)), `obj_dw_teevie_lightmaze` (112 (Zapper)), `obj_dw_teevie_maze_zapperpair` (137 (Zapper, Pippins)), `obj_dw_teevie_shuttahmaze` (112 (Zapper); 118 (Zapper, Shuttah)), `obj_dw_teevie_stealth` (112 (Zapper)), `obj_dw_teevie_susiezilla_ropeenemy` (136 (Shadowguy, Pippins)), `obj_dw_teevie_watercooler` (139 (Watercooler)), `obj_room_ranking_c` (139 (Watercooler)).
+* Chapter 4: `obj_ch2_dojo_allstarsPlaylist` (?), `obj_dw_bluebook` (152 (Bibliox)), `obj_dw_bluebook_straight` (161 (Bibliox, Winglade)), `obj_dw_church_holywatercooler` (153 (Mizzle); 183 (HolywaterCooler)), `obj_dw_church_organikchaser` (156 (Organikk); 188 (Organikk, Wicabel)), `obj_dw_church_tallbookcases` (158 (Guei, Balthizard)), `obj_dw_church_watercooler` (153 (Mizzle)), `obj_dw_church_worshiproom` (156 (Organikk)), `obj_encounter_guei` (150 (Guei)), `obj_encounter_guei_alt` (150 (Guei)), `obj_encounter_incenseturtle` (151 (Balthizard)).
+* Chapter 5: `obj_ch2_dojo_allstarsPlaylist` (?), `obj_overworld_kawkaw` (204 (Kawkaw); 212 (Shi)), `obj_overworld_scarecrow` (202 (Shi, Kawkaw); 211 (Shi); 212 (Shi)), `obj_ow_shinobeetle` (203 (Shinobeetle)), `obj_treasure_fox` (206 (Netskie)).
+
+
+### Tests
+
+(see below)
+
 ## User test report 6 (Chapter 1 battle loop with Rudinn), 2026-10-14
 
 > I'm in a constant battle loop with Rudinn, the enemy isn't despawning after the battle. And I'd need to actively run away from the enemy which isn't like the gameplay that deltarune normally has.

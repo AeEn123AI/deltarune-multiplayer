@@ -52,6 +52,13 @@ if (mp_encounter_start())
     exit;
 }
 
+@prepend gml_Object_obj_battlecontroller_Create_0
+if (mp_battlectl_start())
+{
+    instance_destroy();
+    exit;
+}
+
 ;; Battle lifecycle.
 @append gml_Object_obj_battlecontroller_Create_0
 mp_battle_created();

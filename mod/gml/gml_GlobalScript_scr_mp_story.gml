@@ -30,6 +30,7 @@ function mp_sb_init()
     global.mp_b_story = 0;        // the battle on screen is a story battle
     global.mp_b_pulled = 0;       // ... that I was pulled into
     global.mp_b_lead = -1;        // ... started by this player
+    global.mp_b_room = -1;        // ... in this room
     global.mp_sb_settle = 0;
     global.mp_sb_cleanup = 0;
     global.mp_sb_names = mp_sb_trigger_objects();
@@ -261,7 +262,9 @@ function mp_enc_creator()
                 break;
             }
         }
-        if (o >= 0 && o != obj_encounterbasic)
+        if (o >= 0 && o != obj_encounterbasic && o != obj_battlecontroller)
+            return o;
+        if (o == obj_encounterbasic && object_index == obj_battlecontroller)
             return o;
     }
     return -1;
@@ -273,13 +276,30 @@ function mp_obj_is(obj, nm)
     return a >= 0 && (obj == a || object_is_ancestor(obj, a));
 }
 
-// Prepended to obj_encounterbasic's Create (every battle in every chapter starts with one).
+// Prepended to obj_battlecontroller's Create: most battles come from obj_encounterbasic (already
+// checked there), but some story controllers create the battle controller directly (Chapter 1
+// Lancer in the prison and Susie & Lancer, Chapter 2 Berdly and Rouxls).
+function mp_battlectl_start()
+{
+    if (!variable_global_exists("mp_inited"))
+        return false;
+    var obj = mp_enc_creator();
+    if (obj == obj_encounterbasic)
+        return false;
+    return mp_encounter_check(obj);
+}
+
+// Prepended to obj_encounterbasic's Create (most battles in every chapter start with one).
 // Returns true when this battle must not start.
 function mp_encounter_start()
 {
     if (!variable_global_exists("mp_inited"))
         return false;
-    var obj = mp_enc_creator();
+    return mp_encounter_check(mp_enc_creator());
+}
+
+function mp_encounter_check(obj)
+{
     var nm = obj >= 0 ? object_get_name(obj) : "?";
     // Overworld enemies (and the mod's own invisible one that starts a pulled battle) are not story.
     var enemy = obj >= 0 && (mp_obj_is(obj, "obj_testoverworldenemy") || mp_obj_is(obj, "obj_chaseenemy") || mp_obj_is(obj, "obj_overworldenemy_parent"));
@@ -336,15 +356,18 @@ function mp_encounter_start()
     return true;
 }
 
-// A battle already on screen (other than the obj_encounterbasic being created right now).
+// A battle already on screen, other than the one being created right now (runs as that instance).
 function mp_in_battle_scene_other()
 {
-    return instance_exists(obj_battlecontroller) || instance_number(obj_encounterbasic) > 1;
+    var bc = instance_number(obj_battlecontroller) - (object_index == obj_battlecontroller ? 1 : 0);
+    var eb = instance_number(obj_encounterbasic) - (object_index == obj_encounterbasic ? 1 : 0);
+    return bc > 0 || eb > 0;
 }
 
 // obj_battlecontroller Create (from mp_battle_created).
 function mp_sb_battle_created()
 {
+    global.mp_b_room = room;
     global.mp_b_pulled = global.mp_battle_pulled;
     if (!global.mp_battle_pulled)
     {
@@ -359,12 +382,14 @@ function mp_sb_battle_ended()
     var story = global.mp_b_story;
     var pulled = global.mp_b_pulled;
     var lead = global.mp_b_lead;
+    var brm = global.mp_b_room >= 0 ? global.mp_b_room : room;
+    global.mp_b_room = -1;
     global.mp_b_story = 0;
     global.mp_b_pulled = 0;
     global.mp_b_lead = -1;
     if (!story)
         return;
-    var r = mp_sb_find(room, global.mp_bid);
+    var r = mp_sb_find(brm, global.mp_bid);
     if (global.mp_gameover)
     {
         // Lost: the fight is played again after Continue.
@@ -374,7 +399,7 @@ function mp_sb_battle_ended()
             if (lead == global.mp_myid)
             {
                 mp_begin(37);
-                mp_wu16(room);
+                mp_wu16(brm);
                 mp_ws16(global.mp_bid);
                 mp_wval(global.plot);
                 mp_wu8(lead);
@@ -385,7 +410,7 @@ function mp_sb_battle_ended()
         return;
     }
     if (!is_struct(r))
-        r = mp_sb_set(room, global.mp_bid, global.plot, lead, 2);
+        r = mp_sb_set(brm, global.mp_bid, global.plot, lead, 2);
     else
         mp_sb_set(r.rm, r.enc, r.plot, r.lead, 2);
     if (r.lead == global.mp_myid)
@@ -475,27 +500,40 @@ function mp_sb_tick()
 }
 
 // Removes this room's story-battle controllers (and their cutscenes). Not while a battle is on.
+// (Runs every frame while it applies: only the listed objects, and a full scan only when a
+// cutscene master exists.)
 function mp_sb_kill_triggers()
 {
-    var killed = "";
-    with (all)
+    global.mp_sb_killed = "";
+    for (var i = 0; i < array_length(global.mp_sb_names); i++)
     {
-        if (string_pos("obj_mp_", object_get_name(object_index)) == 1)
-            continue;
-        if (mp_sb_is_trigger(object_index) || (variable_instance_exists(id, "cutscene_master") && cutscene_master != noone && instance_exists(cutscene_master)))
+        with (global.mp_sb_names[i])
         {
             if (variable_instance_exists(id, "cutscene_master") && cutscene_master != noone && instance_exists(cutscene_master))
             {
                 with (cutscene_master)
                     instance_destroy();
             }
-            killed += " " + object_get_name(object_index);
+            global.mp_sb_killed += " " + object_get_name(object_index);
             instance_destroy();
         }
     }
-    if (killed != "")
+    if (mp_cutscene_master_exists())
     {
-        mp_log("story battle not repeated here: removed" + killed);
+        with (all)
+        {
+            if (variable_instance_exists(id, "cutscene_master") && cutscene_master != noone && instance_exists(cutscene_master) && string_pos("obj_mp_", object_get_name(object_index)) != 1)
+            {
+                with (cutscene_master)
+                    instance_destroy();
+                global.mp_sb_killed += " " + object_get_name(object_index);
+                instance_destroy();
+            }
+        }
+    }
+    if (global.mp_sb_killed != "")
+    {
+        mp_log("story battle not repeated here: removed" + global.mp_sb_killed);
         global.mp_sb_cleanup = 2;
     }
 }
