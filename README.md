@@ -211,8 +211,11 @@ a game crashes.
 * **Boss fights happen once** (`tools/bossonce.sh`, `tools/bosscheck.py`): the host walks into a
   boss's scene, the others are elsewhere and get pulled in; bots play the scene and the fight
   (K. Round is won by knocking its crown off). Every player must fight it exactly once, nobody
-  crashes, and everyone ends at the same story point. Chapter 1 bosses and Chapter 2 bosses,
-  2 and 3 players, with 250 ms delay and 5% loss, and with a player joining during the fight.
+  crashes, and everyone ends at the same story point. Chapter 1's story battles (Lancer, the
+  tutorial dummy, Hathy, the Jigsawry ambush, K. Round, Susie & Lancer, the prison Lancer, the
+  K. Round rematch, the King) and Chapter 2's Spamton and Queen scene battles; 2 and 3 players,
+  250 ms delay with 5% loss, a player joining during the fight, and a player rebuilding the boss
+  room right after it.
 
 ## Known limitations
 

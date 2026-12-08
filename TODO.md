@@ -49,8 +49,9 @@ The two games also ended in different rooms. With more players or a longer scene
 * "Settled" needs more than the leader walking around: the story must also have moved on (plot), or the leader left the room, or the room's story-battle controller is gone. (Found by the suite: in a test with the wrong party the prison Lancer's event got stuck after the fight, the leader counted as settled, the guard expired and the client's rebuilt room restarted the fight, three times each.) A record whose story never finishes keeps the fight guarded until the leader leaves the room or a save is loaded.
 * A guarded room's controllers are removed in Room Start, before they run a single Step (removing them a frame later left the party hidden and `interact` stuck, so the shared plot never got applied: found with the `rebuildafter` test).
 * **After a pulled story battle** the player watches the leader's post-battle scene (as for cutscenes: the leader's dialogue, frozen, F8 twice frees) and is moved to where it ends. The post-battle room rebuild waits until the battle has settled.
+* **Battles that the scene closes:** some bosses don't end through the battle's own victory, the boss tells its scene, which destroys the battle (Chapter 1 Susie vs Lancer in the prison: `obj_lancerboss2` sets `obj_lancerbattle2_event.con = 52`). A pulled player has no scene, so their battle never ended (found by the suite once the test used the real party, Susie alone). Now when the leader's story battle is won and a pulled player's battle hasn't reached victory 5 s later, it is ended with the game's `scr_endcombat` (log `... ended in the leader's game but not here: ending it`) and the player watches the leader's scene. The same fight crashed a pulled player at the first attack (`obj_herokris` missing: the scene adds a hidden Kris that Lancer's attacks use); it's added for pulled players. Both were already broken in v0.2.1 for this fight.
 * Story-battle controllers that don't match the old naming are listed per chapter and removed when pulled into a battle; Chapter 1's "story event still running" check includes them too (K. Round).
-* New test tokens `crown:<n>` (K. Round's crown meter starts at n) and `botact` (the bot's Kris picks ACT, second action), so a test can win K. Round by knocking the crown off, as a player does.
+* New test tokens `crown:<n>` (K. Round's crown meter starts at n) and `botact` (the bot's Kris picks ACT, second action), so a test can win K. Round by knocking the crown off, as a player does; `rebuildafter:<n>` (rebuild the room n frames after a battle, like the old report 4 path / F8), `kr` (Kris and Ralsei) and `susie` (Susie alone).
 
 ### Story battles in Chapters 1-5 and how they are guarded
 
@@ -113,7 +114,32 @@ Not story controllers (not listed; covered by the generic guards only): enemy am
 
 ### Tests
 
-(see below)
+**Boss once** (`tools/bossonce.sh [nclients] [scenarios]`, checked by `tools/bosscheck.py`; env `NETEM`, `LATE`, `TAG`): the host is teleported in front of a boss scene and walks in, the clients start elsewhere (or in the room before) and get pulled; bots play the scene and the fight. Checks: every game started each story encounter exactly once, no crash, everyone ends at (at least) the boss's done-plot and at the same plot. Exit 0 pass, 1 fail, 2 inconclusive (the scene never reached its fight). Final build, all PASS:
+
+| scenario | battle | 2 players | 3 players | 250 ms + 5% loss | 3rd joins 45 s late |
+|---|---|---|---|---|---|
+| c1_castle | Lancer (2) | PASS | | | |
+| c1_tutorial | Dummy (3) | PASS | | | |
+| c1_hathy | Hathy (9) | PASS | | | |
+| c1_lancer | Jigsawry ambush (22) | PASS | | | |
+| c1_kround | K. Round (12), crown knocked off | PASS | PASS | PASS | PASS |
+| c1_susie | Susie & Lancer (31) | PASS | PASS | PASS | |
+| c1_prison | Susie vs Lancer (20) | PASS | | PASS | PASS |
+| c1_rouxls | K. Round rematch (27) | PASS | PASS | PASS | PASS |
+| c1_king | King (40) | PASS | | | |
+| c1_kround_rebuild / c1_rouxls_rebuild | client rebuilds the boss room right after the fight (old report 4 path, F8) | PASS / PASS | | | |
+| c2_spamton | Spamton (60) | PASS | | | |
+| c2_queen | Werewire (53) | PASS | PASS | | |
+
+(3-player, netem and late runs of c1_susie, c1_rouxls, c2_queen were on the build before the last two fixes, which only touch pulled story battles that the scene closes and the prison fight; K. Round and the prison were rerun on the final build.) Before the fix: `kr1` / `kr3` (K. Round, 2 and 3 players) and `rr1` (rematch + rebuild) failed as above; after it they pass.
+
+Not run live: `c2_berdly` (teleporting into the room crashes the game itself on the first frame, the route flags aren't set), `c2_cakes` (needs the music puzzle first), Jevil, Chapter 2's last bosses and Chapters 3-5 bosses (no test setups yet; they get the same generic guards, see the table). The late-joiner run shows a player joining during the fight gets the record and the battle pull on join, fights once and watches the scene after it.
+
+**Regression:** `tools/regress.sh 100 2` (3 players): chapters 1-5 battle state identical every turn (Chapter 5 once came out [3, 0, 0]: the clients reached the garden before the host and its intro cutscene pulled them, a test start-up race; identical on the rerun). `tools/cutscenes.sh`: 9/9 PASS (the two "watched a cutscene" WARNs are expected). Chapter 1 story sweep (`tools/sweep.py 1`): 76/79 PASS; the three fails (`room_cc_prisonlancer 154`, `room_krisroom 1` / `10`: "nobody moved") are the same test artifacts as in the v0.2.1 sweep (75/79).
+
+**Test-setup notes:** the tutorial needs the host to walk through its camera trigger (`walk:r:100:300`); the field Lancer needs `pos:700:250`; the prison fight is Susie alone (`susie`; with the full party the scene didn't finish in the test, with Kris and Ralsei the boss crashes on the missing `obj_herosusie`, as it would single-player). A Game Over in a fresh Wine prefix crashes on the missing save file, so bots win (`crown`, `botact`, `weak`), and such a crash is reported as inconclusive.
+
+**Automated playthrough:** [tobytas](https://github.com/BenLubar/tobytas) is a libTAS movie for the 2021 Chapter 1&2 demo (native Linux build, checked by MD5), driven with the same inputs as an Undertale TAS, and unfinished; frame-exact inputs would not stay in sync with the current Windows build under Wine with the mod (and libTAS isn't installed here). Not used; the bots and teleport tokens above cover it. `aiplay.py` wasn't needed.
 
 ## User test report 6 (Chapter 1 battle loop with Rudinn), 2026-10-14
 

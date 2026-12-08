@@ -14,6 +14,9 @@ Fixes boss fights starting twice or again after you won them (GitHub issues #1 a
   started again anywhere, and nobody is pulled into a repeat.
 - **After a boss fight you were pulled into**, you watch the scene that follows (the other player's
   dialogue is shown) and are moved to where it ends, the same as after a shared cutscene.
+- **Susie vs Lancer (Chapter 1 castle prison)** no longer crashes or traps the players who were
+  pulled in. That fight is ended by its scene rather than by winning, so a pulled player's battle
+  never ended; now it ends when the other player's does.
 - This works for every boss and story battle in Chapters 1-5, whatever starts it.
 
 Everyone must update: v0.2.2 can't play with older versions (protocol version 4).
