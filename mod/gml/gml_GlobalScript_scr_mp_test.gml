@@ -25,6 +25,7 @@
 //   weak            enemies have 1 HP (battle ends quickly)
 //   save            save the game to slot 0 once in free roam (for later load tests)
 //   load:<slot>     load save slot <slot> from the title screen
+//   kr              with `party`: Kris and Ralsei
 //   solo            with `party`: Kris alone
 //   duo             with `party`: Kris and Susie (with `battle`: the battle party)
 //   watchplot       log plot, party and the room's story events every 5 s
@@ -88,6 +89,12 @@ function mp_test_tick()
         // duo: Kris and Susie
         if (mp_test_has("duo"))
             global.char[2] = 0;
+        // kr: Kris and Ralsei (Chapter 1 castle prison, where Susie is away)
+        if (mp_test_has("kr"))
+        {
+            global.char[1] = 3;
+            global.char[2] = 0;
+        }
         // solo: Kris alone (the very start of the Dark World)
         if (mp_test_has("solo"))
         {

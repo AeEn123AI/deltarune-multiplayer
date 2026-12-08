@@ -720,6 +720,7 @@ function mp_room_start()
     global.mp_room_plot = variable_global_exists("plot") ? global.plot : 0;
     mp_checkpoint_take();
     mp_enemy_gone_room_start();
+    mp_sb_room_start();
     // The mod's warp keeps interact at 3 for a few frames; objects that read variables the
     // player object only sets while interact is 0 (Chapter 1's Ralsei run event reads runmove) would crash.
     with (obj_mainchara)

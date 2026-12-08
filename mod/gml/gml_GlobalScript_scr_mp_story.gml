@@ -442,11 +442,15 @@ function mp_sb_tick()
         global.mp_sb_cleanup -= 1;
         if (global.mp_sb_cleanup == 0 && !mp_in_battle_scene())
         {
+            // (What a removed controller started is not a cutscene of mine.)
+            global.mp_classify = 0;
             with (obj_battleback)
                 instance_destroy();
-            if (global.interact != 0 && !instance_exists(obj_writer) && !instance_exists(obj_dialoguer) && !mp_cutscene_running())
+            if (global.interact != 0 && global.mp_sstate == 0 && !global.mp_warp_pending && !instance_exists(obj_writer) && !instance_exists(obj_dialoguer) && !mp_cutscene_running())
                 global.interact = 0;
             with (obj_mainchara)
+                visible = 1;
+            with (obj_caterpillarchara)
                 visible = 1;
         }
     }
@@ -475,11 +479,14 @@ function mp_sb_tick()
             continue;
         }
         // Leader: the story after the battle has finished once I am walking around freely again
-        // (no cutscene, no story event of this room still moving) for 2 s. Everyone else then has
-        // the story state that says the fight is over.
+        // (no cutscene, no story event of this room still moving) for 2 s, and the story moved on
+        // (plot), or I left the room, or the room's story-battle controller is gone. Everyone else
+        // then has the story state that says the fight is over. (A controller that is still there
+        // with the plot unchanged may be stuck halfway: then the fight stays guarded.)
         if (r.lead == global.mp_myid && r.st == 2)
         {
-            var calm = !battle && global.interact == 0 && global.mp_sstate == 0 && !global.mp_warp_pending && global.mp_warp_delay <= 0 && !mp_room_event_active();
+            var moved_on = (variable_global_exists("plot") && global.plot > r.plot) || room != r.rm || !mp_sb_trigger_here();
+            var calm = moved_on && !battle && global.interact == 0 && global.mp_sstate == 0 && !global.mp_warp_pending && global.mp_warp_delay <= 0 && !mp_room_event_active();
             if (calm)
                 global.mp_sb_settle += 1;
             else
@@ -494,9 +501,41 @@ function mp_sb_tick()
         }
         // Not the leader, in that room, its story still going on (or a repeat was just stopped here):
         // the room's own story-battle controllers must not start the fight again.
-        if (r.rm == room && !battle && !global.mp_battle_pulled && ((r.lead != global.mp_myid && r.st <= 2) || r.rogue) && mp_sb_blocks(r))
+        if (!battle && mp_sb_guarded_here(r))
             mp_sb_kill_triggers();
     }
+}
+
+function mp_sb_guarded_here(r)
+{
+    return r.rm == room && !global.mp_battle_pulled && ((r.lead != global.mp_myid && r.st <= 2) || r.rogue) && mp_sb_blocks(r);
+}
+
+// Room Start (before any object of the room has run a Step): a guarded room's story-battle
+// controllers go before they hide the party or take control.
+function mp_sb_room_start()
+{
+    if (!variable_global_exists("mp_sb") || !mp_on())
+        return;
+    for (var i = 0; i < array_length(global.mp_sb); i++)
+    {
+        if (mp_sb_guarded_here(global.mp_sb[i]))
+        {
+            mp_sb_kill_triggers();
+            return;
+        }
+    }
+}
+
+// One of the listed story-battle controllers is in the room.
+function mp_sb_trigger_here()
+{
+    for (var i = 0; i < array_length(global.mp_sb_names); i++)
+    {
+        if (instance_exists(global.mp_sb_names[i]))
+            return true;
+    }
+    return false;
 }
 
 // Removes this room's story-battle controllers (and their cutscenes). Not while a battle is on.
