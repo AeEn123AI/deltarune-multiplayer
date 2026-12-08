@@ -95,6 +95,13 @@ function mp_test_tick()
             global.char[1] = 3;
             global.char[2] = 0;
         }
+        // susie: Susie alone (Chapter 1 castle prison, her fight with Lancer)
+        if (mp_test_has("susie"))
+        {
+            global.char[0] = 2;
+            global.char[1] = 0;
+            global.char[2] = 0;
+        }
         // solo: Kris alone (the very start of the Dark World)
         if (mp_test_has("solo"))
         {

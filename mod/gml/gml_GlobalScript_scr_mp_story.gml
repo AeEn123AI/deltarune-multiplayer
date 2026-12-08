@@ -33,6 +33,7 @@ function mp_sb_init()
     global.mp_b_room = -1;        // ... in this room
     global.mp_sb_settle = 0;
     global.mp_sb_cleanup = 0;
+    global.mp_sb_endwait = 0;     // when the leader's story battle ended while mine still runs
     global.mp_sb_names = mp_sb_trigger_objects();
 }
 
@@ -374,6 +375,15 @@ function mp_sb_battle_created()
         global.mp_b_story = global.mp_enc_story;
         global.mp_b_lead = global.mp_myid;
     }
+    // Chapter 1 Susie vs Lancer (castle prison): the scene adds a hidden Kris next to the battle,
+    // which Lancer's attacks use. A player pulled into it never runs that scene, so add it here.
+    var hk = asset_get_index("obj_herokris");
+    if (global.mp_battle_pulled && global.mp_chapter == 1 && global.encounterno == 20 && hk >= 0 && !instance_exists(hk))
+    {
+        with (instance_create(camera_get_view_x(view_camera[0]) + 640, camera_get_view_y(view_camera[0]) - 20, hk))
+            visible = 0;
+        mp_log("added the hidden Kris of the Susie vs Lancer battle");
+    }
 }
 
 // End of a battle in my game (from mp_battle_ended).
@@ -435,8 +445,41 @@ function mp_sb_battle_ended()
 }
 
 // Every frame (mp_sync_tick).
+// A story battle I was pulled into whose leader won it, but mine is still running: some bosses end
+// through their scene (Chapter 1 Susie vs Lancer: Lancer tells the castle prison scene, which closes
+// the battle), and a pulled player has no scene, so their battle would never end. Give it a few
+// seconds to end on its own (victory screen, lag), then end it the game's way; what follows is the
+// leader's scene, watched like after any story battle (mp_sb_battle_ended).
+function mp_sb_pulled_battle_tick()
+{
+    var r = -1;
+    if (global.mp_b_active && global.mp_b_pulled && global.mp_b_story && instance_exists(obj_battlecontroller))
+        r = mp_sb_find(global.mp_b_room, global.encounterno);
+    if (!is_struct(r) || r.st < 2 || r.lead == global.mp_myid || obj_battlecontroller.victoried == 1)
+    {
+        global.mp_sb_endwait = 0;
+        return;
+    }
+    if (global.mp_sb_endwait == 0)
+    {
+        global.mp_sb_endwait = current_time;
+        return;
+    }
+    if (current_time - global.mp_sb_endwait < 5000)
+        return;
+    global.mp_sb_endwait = 0;
+    mp_log("story battle enc=" + string(global.encounterno) + " ended in the leader's game but not here: ending it");
+    if (global.specialbattle == 1)
+        global.specialbattle = 0;
+    with (obj_battlecontroller)
+        scr_endcombat();
+    with (obj_battlecontroller)
+        instance_destroy();
+}
+
 function mp_sb_tick()
 {
+    mp_sb_pulled_battle_tick();
     if (global.mp_sb_cleanup > 0)
     {
         global.mp_sb_cleanup -= 1;
