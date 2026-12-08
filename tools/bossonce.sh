@@ -13,7 +13,7 @@ B="mash,bot,botrand,watchplot,log,check"
 # name -> chapter | seconds | host tokens | client tokens | story progress at the end (at least)
 declare -A S=(
   [c1_castle]="1|430|party,solo,room:room_castle_front,plot:10,$B,weak|party,solo,room:room_castle_front,plot:10,$B,weak|30"
-  [c1_tutorial]="1|300|party,room:room_castle_tutorial,plot:30,pos:450:310,walk:r:100:28,$B,weak|party,room:room_castle_front,plot:30,$B,weak|31"
+  [c1_tutorial]="1|300|party,room:room_castle_tutorial,plot:30,walk:r:100:300,$B,weak|party,room:room_castle_front,plot:30,$B,weak|31"
   [c1_hathy]="1|300|party,room:room_field_maze,plot:35,pos:1250:1000,walk:r:100:40,$B,weak|party,room:room_field1,plot:35,$B,weak|36"
   [c1_lancer]="1|330|party,room:room_field3,plot:44,pos:700:250,$B,weak|party,room:room_field1,plot:44,$B,weak|45"
   [c1_kround]="1|330|party,room:room_field_checkers7,plot:59,pos:560:240,walk:r:100:80,$B,crown:90,botact|party,room:room_field_checkers7,plot:59,$B,crown:90|60"
@@ -21,6 +21,9 @@ declare -A S=(
   [c1_susie]="1|360|party,room:room_forest_fightsusie,plot:129,$B,weak|party,room:room_forest_savepoint1,plot:129,$B,weak|130"
   [c1_prison]="1|540|party,room:room_cc_prisonlancer,plot:153,$B,botact|party,room:room_cc_5f,plot:153,$B|154"
   [c1_rouxls]="1|300|party,room:room_cc_6f,plot:174,pos:400:200,walk:r:150:100,$B,weak|party,room:room_cc_6f,plot:174,pos:200:200,$B,weak,wander|175"
+  # The client enters the boss room again 3 s after the fight, while the host's story after it still runs.
+  [c1_kround_rebuild]="1|330|party,room:room_field_checkers7,plot:59,pos:560:240,walk:r:100:80,$B,crown:90,botact|party,room:room_field_checkers7,plot:59,$B,crown:90,rebuildafter:90|60"
+  [c1_rouxls_rebuild]="1|300|party,room:room_cc_6f,plot:174,pos:400:200,walk:r:150:100,$B,weak|party,room:room_cc_6f,plot:174,pos:200:200,$B,weak,rebuildafter:60|175"
   [c1_king]="1|480|party,room:room_cc_kingbattle,plot:239,$B,weak|party,room:room_cc_6f,plot:239,$B,weak|240"
   # (c2_berdly: teleporting into the room crashes the game itself on the first frame, route flags not set)
   [c2_berdly]="2|330|party,room:room_dw_city_berdly,plot:78,$B,weak|party,room:room_dw_cyber_intro_1,plot:78,$B,weak|79"

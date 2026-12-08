@@ -32,7 +32,9 @@
 //   noenemysync     (test of the touched-enemy sync) don't share touched overworld enemies
 //   nomono          (test of the stale-plot guard) accept a lower plot from the others
 //   crown:<n>       Chapter 1 K. Round: its crown meter starts at n (an ACT then knocks the crown off)
-//   botact          bot: Kris always picks ACT and its second action (Chapter 1 battle menu)
+//   rebuildafter:<n> n frames after a battle ends: free myself (as F8 twice) and enter the room again
+//                   (what a room refresh / rebuild / walking back in does while the leader's story goes on)
+//   botact          bot: Kris always picks ACT and its second action if there is one (Chapter 1 battle menu)
 
 function mp_test_has(tok)
 {
@@ -220,6 +222,22 @@ function mp_test_tick()
             }
         }
     }
+    // rebuildafter:<n>: enter the room again n frames after a battle ended (once)
+    if (mp_test_has("rebuildafter") && !variable_global_exists("mp_test_rbdone"))
+    {
+        if (instance_exists(obj_battlecontroller))
+            global.mp_test_rbat = -1;
+        else if (variable_global_exists("mp_test_rbat") && global.mp_test_rbat == -1)
+            global.mp_test_rbat = global.mp_frame + real(mp_test_arg("rebuildafter"));
+        if (variable_global_exists("mp_test_rbat") && global.mp_test_rbat > 0 && global.mp_frame >= global.mp_test_rbat && instance_exists(obj_mainchara))
+        {
+            global.mp_test_rbdone = 1;
+            mp_log("[test] freeing myself and entering " + room_get_name(room) + " again (plot " + string(global.plot) + ")");
+            mp_unstick();
+            global.mp_warp_reenter = 1;
+            mp_warp(room, obj_mainchara.x, obj_mainchara.y, 0);
+        }
+    }
     if (mp_test_has("numtest") && global.mp_test_timer == 60)
     {
         var bb = buffer_create(8, buffer_fixed, 1);
@@ -387,7 +405,8 @@ function mp_test_input()
             if (menu && mp_test_has("botact") && global.char[global.charturn] == 1)
             {
                 var bm = global.bmenuno;
-                if ((bm == 0 && global.bmenucoord[0][global.charturn] != 1) || (bm == 9 && global.bmenucoord[9][global.charturn] != 1))
+                var second = bm == 9 && global.canact[global.bmenucoord[11][global.charturn]][1] != 0;
+                if ((bm == 0 && global.bmenucoord[0][global.charturn] != 1) || (second && global.bmenucoord[9][global.charturn] != 1))
                     global.input_pressed[1] = 1;
                 else
                     global.input_pressed[4] = 1;
