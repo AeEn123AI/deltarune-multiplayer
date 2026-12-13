@@ -7,7 +7,8 @@ Issues (with time since the start, the player, a screenshot if one was taken nea
   battle-alone a client in a battle the host (free, or stuck in a scene) never joined
   desync-end   the players' story progress differs at the end of the run
   room-loop    the player keeps going back and forth between two rooms (door loop)
-  softlock     no progress (room/plot/leg/battle turn) for --softlock seconds ("[ROUTE] ... idle")
+  softlock     no progress (room/plot/leg/battle turn) for --softlock seconds ("[ROUTE] ... idle");
+               a client watching the host's scene (state 3/4) only after --softlock seconds
   battle-twice the same story encounter started more than once in one game (BATTLE-START), or a
                battle started again in the same room after it was won
   stuck-battle a client still in a battle 30 s after the host's battle ended (pulled battle not left)
@@ -127,7 +128,13 @@ def main():
                 if "ROUTE END" in l:
                     ended = True
                 if " idle " in l:
-                    issue("softlock", name, ts, l, i)
+                    # a client watching / waiting for the host's scene (state 3/4) idles by design:
+                    # only a softlock once it has waited --softlock seconds
+                    m2 = re.search(r" idle (\d+)s", l)
+                    if name != "host" and d.get("sst") in ("3", "4") and m2 and int(m2.group(1)) < softlock:
+                        pass
+                    else:
+                        issue("softlock", name, ts, l, i)
                 if "noclip" in l or "warping" in l:
                     issue("noclip-warp", name, ts, l, i)
                 if "no leg for this room" in l and name == "host":

@@ -24,6 +24,9 @@ declare -A S=(
   [c1_kround_weak]="1|330|party,room:room_field_checkers7,plot:59,pos:560:240,walk:r:100:80,$B,weak|party,room:room_field_checkers6,plot:59,$B,weak|60"
   [c1_susie]="1|360|party,room:room_forest_fightsusie,plot:129,$B,weak|party,room:room_forest_savepoint1,plot:129,$B,weak|130"
   [c1_prison]="1|540|party,susie,room:room_cc_prisonlancer,plot:153,$B|party,susie,room:room_cc_5f,plot:153,$B|154"
+  # The client is behind in the story (it watched the leader's prison scenes without the story
+  # changes reaching it): pulled into Susie vs Lancer, its battle must still end with the leader's.
+  [c1_prison_behind]="1|540|party,susie,room:room_cc_prisonlancer,plot:153,$B|party,susie,room:room_cc_5f,plot:150,$B,staleplot:153:130|154"
   [c1_rouxls]="1|300|party,room:room_cc_6f,plot:174,pos:400:200,walk:r:150:100,$B,weak|party,room:room_cc_6f,plot:174,pos:200:200,$B,weak,wander|175"
   # The client enters the boss room again 3 s after the fight, while the host's story after it still runs.
   [c1_kround_rebuild]="1|330|party,room:room_field_checkers7,plot:59,pos:560:240,walk:r:100:80,$B,crown:90,botact|party,room:room_field_checkers7,plot:59,$B,crown:90,rebuildafter:90|60"

@@ -241,7 +241,16 @@ function mp_sync_recv(type, from, b)
             return;
         }
         if (kind == 1 && pstory)
+        {
+            // (see mp_sync_try_pull: take the story battle leader's progress now, so the record
+            // isn't dropped as "story rewound" before the pull is acted on)
+            if (variable_global_exists("plot") && plot > global.plot)
+            {
+                mp_log("story battle pull: plot " + string(global.plot) + " -> " + string(plot));
+                global.plot = plot;
+            }
             mp_sb_set(rm, enc, plot, from, 1);
+        }
         global.mp_pull = [kind, from, rm, px, py, enc, plot, 0, entry, party, pdz, pstory];
         mp_log("got pull kind=" + string(kind) + " from=" + string(from) + " sst=" + string(global.mp_sstate) + " ia=" + string(global.interact));
         mp_sync_try_pull();
@@ -483,6 +492,15 @@ function mp_sync_try_pull()
     }
     if (kind == 1)
     {
+        // A story battle: take the leader's story progress if mine is behind (as for cutscenes below).
+        // I may have watched their scenes without the story changes reaching me yet (Chapter 1 prison:
+        // plot 130 here, 152 there); with the old plot the battle's story record was dropped as "story
+        // rewound", so when the leader's scene closed the battle (Susie vs Lancer) mine never ended.
+        if (p[11] && p[6] > global.plot)
+        {
+            mp_log("pulled into a story battle: plot " + string(global.plot) + " -> " + string(p[6]));
+            global.plot = p[6];
+        }
         with (obj_mainchara)
             visible = 1;
         global.interact = 0;
