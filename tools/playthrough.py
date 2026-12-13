@@ -231,6 +231,8 @@ def watch(a, games, out, t0, sc):
     acts = dict(sc.get("actions", {}))
     shots = 0
     last_prog = {g.name: time.time() for g in games}
+    seen = {g.name: set() for g in games}
+    last_ev = {}
     tails = {g.name: Tail(g.log) for g in games}
     crashed = False
     ended = False
@@ -250,10 +252,22 @@ def watch(a, games, out, t0, sc):
                     (games[i].kill if act.startswith("kill") else games[i].start)()
         for g in games:
             for l in tails[g.name].new():
-                if l.startswith("[ROUTE]") and (" enter" in l or " plot " in l or "battle " in l or " leg " in l):
+                if l.startswith("[ROUTE]") and " enter" in l:
+                    # a room not seen since the last story step (a door loop is no progress)
+                    rm = re.search(r"room=(\S+) plot=(\S+)", l)
+                    if rm and rm.groups() not in seen[g.name]:
+                        seen[g.name].add(rm.groups())
+                        last_prog[g.name] = now
+                elif l.startswith("[ROUTE]") and (" plot " in l or "battle " in l or " leg " in l):
                     last_prog[g.name] = now
                 if l.startswith("[MPLOG] turn="):
                     last_prog[g.name] = now
+                # a story event's state changing ([watch] obj:con list) is progress too (long cutscenes)
+                if "[watch]" in l:
+                    ev = l.split("flag500=", 1)[-1].split(" ", 1)[-1] if " obj_" in l else ""
+                    if ev and ev != last_ev.get(g.name):
+                        last_ev[g.name] = ev
+                        last_prog[g.name] = now
                 if "ROUTE END" in l and g.idx == 0:
                     ended = True
                 if "[MPCRASH]" in l:

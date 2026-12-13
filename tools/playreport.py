@@ -4,6 +4,7 @@
 Per player: rooms reached (in order), story progress, battles, route legs, how far the route got.
 Issues (with time since the start, the player, a screenshot if one was taken near it, and a log excerpt):
   crash        [MPCRASH] (the mod's crash handler: exception text, room, plot)
+  room-loop    the player keeps going back and forth between two rooms (door loop)
   softlock     no progress (room/plot/leg/battle turn) for --softlock seconds ("[ROUTE] ... idle")
   battle-twice the same story encounter started more than once in one game (BATTLE-START), or a
                battle started again in the same room after it was won
@@ -97,12 +98,21 @@ def main():
         won = {}
         ended = False
         last_route = ""
+        recent, looping = [], False
         chk[name] = []
         for i, (ts, l) in enumerate(log):
             if l.startswith("[ROUTE]"):
                 d = kv(l)
                 last_route = l
                 if l.endswith(" enter"):
+                    # door loop: 10 room changes between at most 2 rooms, story not moving
+                    recent.append((d.get("room"), d.get("plot")))
+                    tail = recent[-10:]
+                    if len(tail) == 10 and len({r for r, _ in tail}) <= 2 and len({p for _, p in tail}) == 1 and not looping:
+                        looping = True
+                        issue("room-loop", name, ts, "going back and forth between %s at plot %s" % (" and ".join(sorted({r for r, _ in tail})), tail[-1][1]), i)
+                    elif len({r for r, _ in tail}) > 2:
+                        looping = False
                     if not rooms or rooms[-1][1] != d.get("room"):
                         rooms.append((round(ts - t0) if ts else 0, d.get("room"), d.get("plot")))
                 m = re.search(r" plot (-?\d+) -> (-?\d+)", l)

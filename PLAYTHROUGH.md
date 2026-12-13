@@ -60,6 +60,7 @@ Output: `work/play/<chapter>_<mode>[_<scenario>]/`: `host.log`, `clientN.log`, `
 | stuck-battle | a client still in a battle 30 s after the host's battle ended |
 | desync | shared state (plot, gold, party, flags, items, HP) differs between players for > 20 s while everyone is free |
 | room-apart | (follow) a client in another room than the host for > 120 s while both are free |
+| room-loop | going back and forth between two rooms (a door that sends you straight back) |
 | plot-back | the story progress went backwards in a game |
 | noclip-warp | the bot walked through walls / warped (a route problem, not a mod bug) |
 | route-gap | no route leg for the host's room/story point |
@@ -97,10 +98,10 @@ The first leg (in file order) whose plot range and conditions match is played. L
 by themselves.
 
 Actions: `walk x y` (path there), `to x0 y0 x1 y1` (walk into a box, e.g. a trigger),
-`door room` (take the door to that room), `use obj [x y]` (stand next to the instance nearest
-x,y, face it, press Z; retries other sides), `pick obj var {value: box}` (walk into the box
+`door room` (take the door to that room), `use obj [x y [dir]]` (stand next to the instance nearest
+x,y, face it, press Z; retries other sides; dir: only from the side facing dir, e.g. to push a block), `pick obj var {value: box}` (walk into the box
 chosen by an instance variable, e.g. the forest maze's right exit), `talk x y dir`, `face dir`,
-`press key n`, `hold dir frames`, `wait frames`, `waitplot n`, `choice [..]`, `log text`.
+`press key n`, `hold dir frames`, `wait frames`, `waitplot n`, `waitfor obj [frames]` (until an instance exists), `choice [..]`, `log text`.
 Shortcuts (logged as such in the report): `flag i v`, `plot v`, `setvar name v`,
 `atleast name v`, `pos x y` (teleport in the room), `warp room x y`, `noclip 0|1`.
 Keys: 0 down, 1 right, 2 up, 3 left, 4 Z, 5 X, 6 C.

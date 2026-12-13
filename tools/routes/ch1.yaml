@@ -270,6 +270,30 @@ legs:
     do:
       - [wait, 60]
       - [hold, 0, 12]         # the elevator scene goes on once Kris moves (con 40); plot 165, to 1F
+  # Castle floors 2F/4F: the way up is behind spikes until the side room's block puzzle is solved
+  # (obj_rurus_event: walking in starts a scene, then push the block onto the tile; flag 217 / 218).
+  - id: rurus1
+    room: room_cc_rurus1
+    plot: [165, 174]
+    if: [[flag, 217, "==", 0]]
+    start: "room_cc_2f:165:full"
+    do:
+      - [walk, 420, 190]      # the scene starts once Susie and Ralsei are in too (x >= 125)
+      - [waitfor, obj_pushableblock, 900]
+      - [use, obj_pushableblock, 320, 240, 3]   # one push left onto the tile at 280
+      - [wait, 60]
+  - id: rurus2
+    room: room_cc_rurus2
+    plot: [165, 174]
+    if: [[flag, 218, "==", 0], [flag, 217, "==", 1]]
+    start: "room_cc_4f:165:full"
+    do:
+      - [walk, 420, 190]
+      - [waitfor, obj_pushableblock, 900]
+      - [use, obj_pushableblock, 340, 240, 3]   # two pushes left onto the tile at 260
+      - [wait, 20]
+      - [use, obj_pushableblock, 300, 240, 3]
+      - [wait, 60]
   - id: rouxlsrematch
     room: room_cc_6f
     plot: [165, 174]

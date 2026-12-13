@@ -271,6 +271,17 @@ function mp_rt_build_grid()
         x = ox;
         y = oy;
     }
+    // dumpgrid (debug): log the grid once per build ('#' blocked)
+    if (mp_test_has("dumpgrid"))
+    {
+        for (var rj = 0; rj < h; rj++)
+        {
+            var row = "";
+            for (var ri = 0; ri < w; ri++)
+                row += mp_grid_get_cell(g, ri, rj) == 0 ? "." : "#";
+            mp_rt_log("grid " + string(rj) + " " + row);
+        }
+    }
     for (var s2 = 0; s2 < array_length(slopes); s2++)
     {
         if (asset_get_index(slopes[s2]) >= 0)
@@ -283,6 +294,12 @@ function mp_rt_free(px, py)
     var r = true;
     with (obj_mainchara)
         r = !place_meeting(px, py, obj_solidblock);
+    // (and not a grid cell blocked for this plan, e.g. another door)
+    if (r && global.mp_rt_grid >= 0 && global.mp_rt_gridroom == room)
+    {
+        var cs = mp_rt_cell();
+        r = mp_grid_get_cell(global.mp_rt_grid, floor(px / cs), floor(py / cs)) == 0;
+    }
     return r;
 }
 
@@ -317,14 +334,61 @@ function mp_rt_plan(tx, ty)
     var g = mp_rt_nearest_free(clamp(tx, 0, room_width - 1), clamp(ty, 0, room_height - 1));
     global.mp_rt_goal = [tx, ty];
     var ok = false;
+    // Keep away from the room's other doors (a path through the elevator door on the way to the
+    // stairs is a trip to the elevator): block them for this plan, unless the goal is in one. (Arriving
+    // next to a door, the plan starts at the nearest free spot outside it.)
+    var added = [];
+    var ds = mp_rt_get(global.mp_rt.doors, room_get_name(room), -1);
+    if (is_array(ds) && instance_exists(obj_mainchara))
+    {
+        var cs = mp_rt_cell();
+        var bl = obj_mainchara.bbox_left - obj_mainchara.x;
+        var br = obj_mainchara.bbox_right - obj_mainchara.x;
+        var bt = obj_mainchara.bbox_top - obj_mainchara.y;
+        var bb = obj_mainchara.bbox_bottom - obj_mainchara.y;
+        for (var di = 0; di < array_length(ds); di++)
+        {
+            var d = ds[di];
+            // origins whose feet box touches the door
+            var x0 = d[0] - br - 2, x1 = d[2] - bl + 2, y0 = d[1] - bb - 2, y1 = d[3] - bt + 2;
+            if (tx >= x0 && tx <= x1 && ty >= y0 && ty <= y1)
+                continue;
+            for (var ci = max(0, floor(x0 / cs)); ci <= floor(x1 / cs); ci++)
+                for (var cj = max(0, floor(y0 / cs)); cj <= floor(y1 / cs); cj++)
+                    if (mp_grid_get_cell(global.mp_rt_grid, ci, cj) == 0)
+                    {
+                        mp_grid_add_cell(global.mp_rt_grid, ci, cj);
+                        array_push(added, [ci, cj]);
+                    }
+        }
+    }
     with (obj_mainchara)
     {
         // The start cell may count as blocked when standing against a wall: plan from the nearest free spot.
         var st = mp_rt_nearest_free(x, y);
         ok = mp_grid_path(global.mp_rt_grid, global.mp_rt_path, st[0], st[1], g[0], g[1], 1);
     }
+    for (var ai = 0; ai < array_length(added); ai++)
+        mp_grid_clear_cell(global.mp_rt_grid, added[ai][0], added[ai][1]);
+    if (!ok && array_length(added) > 0)
+    {
+        if (mp_test_has("logpos"))
+            mp_rt_log("no path around the doors, from " + string(obj_mainchara.x) + "," + string(obj_mainchara.y) + " free " + string(mp_rt_nearest_free(obj_mainchara.x, obj_mainchara.y)) + " goal " + string(g));
+        with (obj_mainchara)
+        {
+            var st2 = mp_rt_nearest_free(x, y);
+            ok = mp_grid_path(global.mp_rt_grid, global.mp_rt_path, st2[0], st2[1], g[0], g[1], 1);
+        }
+    }
     global.mp_rt_pathi = 1;
     global.mp_rt_haspath = ok;
+    if (mp_test_has("logpos"))
+    {
+        var ps = "";
+        for (var pk = 0; pk < min(8, path_get_number(global.mp_rt_path)); pk++)
+            ps += " " + string(path_get_point_x(global.mp_rt_path, pk)) + "," + string(path_get_point_y(global.mp_rt_path, pk));
+        mp_rt_log("plan to " + string(tx) + "," + string(ty) + " ok=" + string(ok) + " blocked=" + string(array_length(added)) + " cells:" + ps);
+    }
     if (!ok)
     {
         mp_rt_log("no path to " + string(tx) + "," + string(ty) + " (free spot " + string(g[0]) + "," + string(g[1]) + ") from " + string(round(obj_mainchara.x)) + "," + string(round(obj_mainchara.y)));
@@ -478,6 +542,8 @@ function mp_rt_walk_box(b)
     var inb = false;
     with (obj_mainchara)
         inb = bbox_right >= b[0] && bbox_left <= b[2] && bbox_bottom >= b[1] && bbox_top <= b[3];
+    if (mp_test_has("logpos") && global.mp_room_frames < 30)
+        mp_rt_log("walkbox " + string(b) + " inb=" + string(inb) + " goal=" + string(global.mp_rt_goal) + " gridroom=" + string(global.mp_rt_gridroom) + " room=" + string(room));
     if (inb)
     {
         mp_rt_hold_toward(cx, cy, 1);
@@ -558,6 +624,8 @@ function mp_route_input()
         return;
     var f = global.mp_frame;
     mp_rt_watch();
+    if (mp_test_has("routeoff"))
+        return;
     if (mp_test_arg("routelag") != "" && f < real(mp_test_arg("routelag")))
         return;
     if (mp_test_arg("idlefor") != "")
@@ -679,10 +747,21 @@ function mp_rt_watch()
                 mp_rt_log("logobj " + object_get_name(object_index) + " " + vn + "=" + (variable_instance_exists(id, vn) ? string(variable_instance_get(id, vn)) : "unset"));
         }
     }
+    // logpos (debug): the player's position and inputs for the first 30 frames in each room
+    if (mp_test_has("logpos") && global.mp_room_frames < 30 && instance_exists(obj_mainchara))
+        mp_rt_log("pos rf=" + string(global.mp_room_frames) + " " + string(obj_mainchara.x) + "," + string(obj_mainchara.y) + " held=" + string(global.input_held[0]) + string(global.input_held[1]) + string(global.input_held[2]) + string(global.input_held[3]) + string(global.input_held[5]) + " ia=" + string(global.interact) + " bbox=" + string(obj_mainchara.bbox_left) + "," + string(obj_mainchara.bbox_top) + "," + string(obj_mainchara.bbox_right) + "," + string(obj_mainchara.bbox_bottom));
     if (room != global.mp_rt_room)
     {
         global.mp_rt_room = room;
-        global.mp_rt_prog = current_time;
+        // Only a room not seen since the last story step counts as progress (a door loop is not).
+        if (!variable_global_exists("mp_rt_seen"))
+            global.mp_rt_seen = array_create(0);
+        var rnm = room_get_name(room);
+        if (!mp_rt_in(global.mp_rt_seen, rnm))
+        {
+            array_push(global.mp_rt_seen, rnm);
+            global.mp_rt_prog = current_time;
+        }
         mp_rt_log("enter");
         // Route "end_rooms": reaching one of these is the end of the chapter (credits etc.).
         var er = mp_rt_get(global.mp_rt, "end_rooms", -1);
@@ -711,6 +790,17 @@ function mp_rt_watch()
         mp_rt_log("plot " + string(global.mp_rt_plot) + " -> " + string(global.plot));
         global.mp_rt_plot = global.plot;
         global.mp_rt_prog = current_time;
+        global.mp_rt_seen = [room_get_name(room)];
+    }
+    // A new dialogue box (cutscenes can run for minutes without a story step) counts as progress.
+    var wid = instance_exists(obj_writer) ? obj_writer.id : -1;
+    if (!variable_global_exists("mp_rt_wid"))
+        global.mp_rt_wid = -1;
+    if (wid != global.mp_rt_wid)
+    {
+        global.mp_rt_wid = wid;
+        if (wid != -1)
+            global.mp_rt_prog = current_time;
     }
     var inb = instance_exists(obj_battlecontroller);
     if (inb != global.mp_rt_inbattle)
@@ -890,6 +980,17 @@ function mp_rt_action(a, t)
             global.mp_rt_wait = 0;
             global.input_pressed[4] = 1;
             return true;
+        case "waitfor":
+            // ["waitfor", "obj"(, max frames)]: wait until an instance of obj exists (a scene creates it)
+            var wo = asset_get_index(a[1]);
+            if (wo >= 0 && instance_exists(wo))
+                return true;
+            if (t > (array_length(a) >= 3 ? a[2] : 1800))
+            {
+                mp_rt_log("waitfor: no " + a[1] + " after " + string(t) + " frames");
+                return true;
+            }
+            return false;
         case "use":
             // ["use", "obj_name"(, x, y)]: the instance (nearest to x, y), from a free side; press Z
             return mp_rt_use(a, t);
@@ -1047,6 +1148,9 @@ function mp_rt_use(a, t)
                 usc[k] += 200000;
             else if (!mp_grid_path(global.mp_rt_grid, global.mp_rt_path, st[0], st[1], sp[0], sp[1], 1))
                 usc[k] += 100000;
+            // ["use", obj, x, y, dir]: only from the side where I face dir (pushing a block that way)
+            if (array_length(a) >= 5 && sp[2] != a[4])
+                usc[k] += 500000;
         }
         var order = [0, 1, 2, 3];
         for (var p1 = 0; p1 < 4; p1++)
