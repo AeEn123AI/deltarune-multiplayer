@@ -92,7 +92,7 @@ def main():
     battle = route.get("battle") or {}
     if "enc" in battle:
         battle["enc"] = {str(k): ({str(a): b for a, b in v.items()} if isinstance(v, dict) else v) for k, v in battle["enc"].items()}
-    js = {"chapter": ch, "start": route.get("start", ""), "legs": legs, "battle": battle, "doors": doors(ch, d, route)}
+    js = {"chapter": ch, "start": route.get("start", ""), "end_rooms": route.get("end_rooms", []), "ui": route.get("ui", {}), "legs": legs, "battle": battle, "doors": doors(ch, d, route)}
     if errs:
         print("\n".join(errs))
         sys.exit(1)

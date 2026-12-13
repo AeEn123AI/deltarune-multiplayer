@@ -4,12 +4,15 @@
 chapter: 1
 # room:plot:party  (party: full, solo, duo, kr, susie, light (Kris+Susie, Light World), lightsolo)
 start: "room_krisroom:0:lightsolo"
+# Reaching one of these rooms ends the chapter (Kris's last scene, credits).
+end_rooms: [room_myroom_dark, room_ed]
 
 doors_extra:
   # Doors created at run time (not in the room data).
   room_field_getsusie: [[440, 120, 480, 160, room_field_shop1]]   # obj_getsusieevent, plot >= 38
   room_forest_savepoint_relax: [[240, 0, 320, 5, room_forest_maze1]]
   room_forest_fightsusie: [[1220, 200, 1240, 300, room_forest_afterthrash2]]   # obj_doorX before plot 150
+  room_cc_prisonelevator: [[280, 460, 360, 480, room_cc_1f]]   # after the ride up (flag 239 = 1)
 doors_drop:
   # Doors whose destination depends on the story or the player (obj_doorX code); the legs handle them.
   room_forest_savepoint_relax: [room_forest_maze1]
@@ -17,6 +20,7 @@ doors_drop:
   room_forest_maze2: [room_forest_savepoint_relax]
   room_forest_maze_susie: [room_forest_savepoint_relax]
   room_forest_fightsusie: [room_forest_castlefront]
+  room_cc_prisonelevator: [room_cc_prison_to_elevator]
 
 ui:
   # Thrash Machine designer: head (Z, pick), body, feet, DONE, confirm.
@@ -28,6 +32,7 @@ battle:
   heal: {3: "magic:1"}
   enc:
     12: {1: "act:1"}      # K. Round: Kris ACTs (crown meter), the others fight
+    27: {1: "act:1"}      # K. Round rematch
 
 legs:
   # ---------------------------------------------------------------- Light World morning
@@ -230,7 +235,97 @@ legs:
     start: "room_forest_savepoint3:120:full"
     do:
       - [walk, 400, 200]
+  # ---------------------------------------------------------------- Card Castle
+  - id: prisoncell
+    room: room_cc_prison_cells
+    plot: [130, 151]
+    if: [[inroom, room_cc_prison_cells, "==", 1]]
+    start: "room_cc_prison_cells:130:kr"
+    # Examine 3 things in the cell (flag 231), then talk to Ralsei for the scene; the cell's lock
+    # (obj_suitspuzz, solution [3, 4, 1]) is then set through a choice menu: spade, heart, swap, spade.
+    do:
+      - [use, obj_npc_sign]
+      - [use, obj_readable_room1, 700, 130]
+      - [use, obj_readable_room1, 780, 180]
+      - [choice, [0, 1, 2, 0]]
+      - [use, obj_npc_facing]
+  - id: captured
+    room: room_forest_castlefront
+    plot: [130, 149]
+    start: "room_forest_afterthrash2:130:full"
+    do:
+      - [walk, 300, 640]      # the castle gate scene (obj_castlefront_event): captured, to the cell
+  - id: susiescene
+    room: room_cc_prisonlancer
+    plot: [152, 153]
+    do:
+      - [walk, 1340, 210]     # Susie meets Lancer (obj_lancerbattle2_event): Susie vs Lancer
+  - id: prisonback
+    room: room_cc_prison_cells
+    plot: [154, 155]
+    do: []
+  - id: elevator
+    room: room_cc_prisonelevator
+    plot: [156, 164]
+    do:
+      - [wait, 60]
+      - [hold, 0, 12]         # the elevator scene goes on once Kris moves (con 40); plot 165, to 1F
+  - id: rouxlsrematch
+    room: room_cc_6f
+    plot: [165, 174]
+    start: "room_cc_5f:165:full"
+    do:
+      - [walk, 760, 200]      # K. Round again (obj_rurus_checker_event)
+  - id: king
+    room: room_cc_kingbattle
+    plot: [175, 239]
+    start: "room_cc_throneroom:175:full"
+    do:
+      - [walk, 1000, 200]
+  # After the King: look at the fountain (241), talk to Ralsei (242) and to Susie and Lancer in the
+  # throne room (243), then walk to the end of the King's room (obj_kingcutscene con 700): 244.
+  - id: afterking
+    room: room_cc_prefountain
+    plot: [240, 240]
+    do:
+      - [walk, 300, 270]
+  - id: ralseitalk
+    room: room_cc_kingbattle
+    plot: [241, 241]
+    do:
+      - [use, obj_npc_facing]
+  - id: lancertalk
+    room: room_cc_throneroom
+    plot: [242, 242]
+    do:
+      - [use, obj_npc_facing]
+  - id: kingwalk
+    room: room_cc_kingbattle
+    plot: [243, 243]
+    do:
+      - [walk, 1940, 200]
+  - id: fountain
+    room: room_cc_fountain
+    plot: [244, 249]
+    start: "room_cc_prefountain:244:full"
+    do: []
+  # ---------------------------------------------------------------- Light World: the way home
+  - id: lw_school
+    room: room_school_unusedroom
+    plot: [244, 249]
+    do: []                    # after sealing the fountain: back in the school (obj_unusedclassevent, 250)
   - id: end
-    room: room_forest_afterthrash2
-    plot: [130, 9999]
+    room: room_myroom_dark
+    plot: [250, 9999]
+    if: [[inroom, room_myroom_dark, "==", 1]]
     end: 1
+  - id: sleep
+    room: room_krisroom
+    plot: [250, 9999]
+    start: "room_krishallway:251:light"
+    do:
+      # Kris's bed (obj_readable_room1, x > 220): "sleep?" -> yes. Saves the completion file and
+      # goes to the chapter's last scene (room_myroom_dark).
+      - [choice, [0]]
+      - [use, obj_readable_room1, 255, 128]
+      - [wait, 600]

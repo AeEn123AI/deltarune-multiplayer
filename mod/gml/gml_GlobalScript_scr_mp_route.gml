@@ -569,9 +569,18 @@ function mp_route_input()
     }
     if (global.mp_ui_open)
         return;
-    // Invulnerable test mode: the game's own debug god mode (scr_damage checks it).
-    if (mp_test_has("inv"))
-        global.chemg_god_mode = 1;
+    // Invulnerable test mode: hits land as usual (some attacks only end after a hit, so the game's
+    // own god mode can hang them), but my heroes' HP is topped up before it gets low: no Game Over.
+    if (mp_test_has("inv") && variable_global_exists("hp"))
+    {
+        for (var hs = 0; hs < 3; hs++)
+        {
+            var hc = global.char[hs];
+            var mine = !mp_on() || !mp_battle_on() || global.mp_owner[hs] == global.mp_myid;
+            if (hc != 0 && mine && global.hp[hc] < global.maxhp[hc] * 0.5)
+                global.hp[hc] = global.maxhp[hc];
+        }
+    }
     if (instance_exists(obj_battlecontroller))
     {
         mp_rt_battle();
@@ -675,6 +684,13 @@ function mp_rt_watch()
         global.mp_rt_room = room;
         global.mp_rt_prog = current_time;
         mp_rt_log("enter");
+        // Route "end_rooms": reaching one of these is the end of the chapter (credits etc.).
+        var er = mp_rt_get(global.mp_rt, "end_rooms", -1);
+        if (is_array(er) && mp_rt_in(er, room_get_name(room)) && !global.mp_rt_ended)
+        {
+            global.mp_rt_ended = 1;
+            mp_rt_log("ROUTE END (end room)");
+        }
         if (variable_global_exists("mp_rt_warpto") && is_array(global.mp_rt_warpto) && global.mp_rt_warpto[0] == room)
         {
             if (global.mp_rt_warpto[1] != -99999 && instance_exists(obj_mainchara))
@@ -803,6 +819,10 @@ function mp_rt_roam()
     var acts = mp_rt_get(L, "do", array_create(0));
     if (global.mp_rt_act >= array_length(acts))
     {
+        // Nothing left to do but the story hasn't moved for 30 s: some scenes wait for the player
+        // to take a step (the elevator). Step back and forth now and then.
+        if ((current_time - global.mp_rt_prog) > 30000 && (global.mp_frame mod 90) < 8)
+            global.input_held[(floor(global.mp_frame / 90) mod 2) == 0 ? 0 : 2] = 1;
         if (!mp_rt_leg_done(L.id))
         {
             array_push(global.mp_rt_done, L.id);
@@ -1111,8 +1131,9 @@ function mp_rt_follow()
         return;
     }
     global.mp_rt_navfail = 0;
-    if (point_distance(obj_mainchara.x, obj_mainchara.y, global.mp_px[h], global.mp_py[h]) > 50)
-        mp_rt_walk(round(global.mp_px[h]), round(global.mp_py[h]), 30);
+    // (mp_pix/piy: the host's player position; mp_px/py is where its sprite is drawn.)
+    if (point_distance(obj_mainchara.x, obj_mainchara.y, global.mp_pix[h], global.mp_piy[h]) > 50)
+        mp_rt_walk(round(global.mp_pix[h]), round(global.mp_piy[h]), 30);
 }
 
 // ---------------------------------------------------------------- battle
