@@ -113,12 +113,16 @@ legs:
       - [walk, 120, 240]    # Susie's remark at x >= 80 (39)
   - id: shop
     room: room_field_shop1
-    plot: [39, 41]
+    plot: [39, 39]
+    start: "room_field_getsusie:39:full"
     do:
       - [walk, 120, 230]
+  # (plot 40 after the field battle; the puzzle fan's lecture in the shop room sets 42, but he
+  # skips it once a checker piece was hit in a battle (flag 211 = 3): either way on to field3)
   - id: scarelancer
     room: room_field3
-    plot: [42, 44]
+    plot: [40, 44]
+    start: "room_field_getsusie:39:full"
     do:
       - [walk, 860, 250]
   - id: boxpuzzle
@@ -196,6 +200,7 @@ legs:
   - id: torelax
     room: room_forest_savepoint_relax
     plot: [80, 84]
+    start: "room_forest_savepoint2:80:full"
     do:
       - [walk, 280, 20]       # obj_event_room: y <= 40 (85)
   - id: tomaze

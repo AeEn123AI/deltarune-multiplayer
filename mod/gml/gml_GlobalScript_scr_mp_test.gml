@@ -4,6 +4,8 @@
 //   room:<name>     room to start in (with `party`)
 //   plot:<n>        story progress to use (with `party`)
 //   battle:<enc>    start encounter <enc> ~4s after arriving (once)
+//   owhit:<n>       Chapter 1: n frames after each battle, an overworld bullet hits the party (all of it,
+//                   like the forest maze's scissor dancers; a crash there after a pulled battle)
 //   bot             press buttons automatically (menus, attacks, dodging)
 //   log             log battle state every turn
 //   check           log a self-check line twice a second (character drawn, followers drawn,
@@ -137,6 +139,31 @@ function mp_test_tick()
             x = obj_mainchara.x;
             y = obj_mainchara.y;
             scr_caterpillar_interpolate();
+        }
+    }
+    // owhit:<n>: n frames after a battle ended, hit the whole party with an overworld bullet
+    if (mp_test_has("owhit") && global.mp_chapter == 1)
+    {
+        if (instance_exists(obj_battlecontroller))
+            global.mp_test_owhit = 0;
+        else if (variable_global_exists("mp_test_owhit") && global.mp_test_owhit >= 0)
+        {
+            global.mp_test_owhit += 1;
+            var owb = asset_get_index("obj_overworldbulletparent");
+            if (global.mp_test_owhit == real(mp_test_arg("owhit")) && instance_exists(obj_mainchara) && owb >= 0)
+            {
+                global.mp_test_owhit = -1;
+                mp_log("[test] overworld bullet hits the party");
+                with (instance_create(obj_mainchara.x, obj_mainchara.y, owb))
+                {
+                    active = 1;
+                    damage = 60;
+                    target = 3;
+                    global.inv = -1;
+                    event_user(5);
+                    instance_destroy();
+                }
+            }
         }
     }
     // watchplot: log story progress, party and what the room's story events are doing every 5 s

@@ -1013,3 +1013,21 @@ function mp_overworld_all_down()
     }
     return false;
 }
+
+// Prepended to scr_damage_all_overworld (overworld bullets that hit the whole party: Chapter 1's forest
+// maze scissor dancers, checker pawns...). It draws each hero's damage at global.charinstance[i], which
+// the room's bullet makers set to the overworld party when they are created. In multiplayer that can
+// point at instances that are gone: a battle replaces it with its hero instances and leaves them dangling
+// afterwards (a pulled battle in the forest maze, then a scissor hit: crash "Unable to find instance";
+// found by the route bot), and a room rebuilt for a pull/rebuild makes new followers. Missing ones are
+// drawn at the player instead (the damage itself goes to each hero's HP as before).
+function mp_owdamage_fix()
+{
+    if (!variable_global_exists("mp_inited") || !mp_on() || !variable_global_exists("charinstance"))
+        return;
+    for (var i = 0; i < 3; i++)
+    {
+        if (!instance_exists(global.charinstance[i]))
+            global.charinstance[i] = obj_mainchara;
+    }
+}

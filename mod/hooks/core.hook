@@ -219,3 +219,11 @@ mp_enemy_touched();
 $1
     mp_route_interacted(id);
 @end
+
+;; Overworld hits on the whole party: no dangling hero instances in multiplayer (mp_owdamage_fix).
+@regex gml_GlobalScript_scr_damage_all_overworld
+(function scr_damage_all_overworld\([^)]*\)\s*\{)
+@with
+$1
+    mp_owdamage_fix();
+@end
