@@ -1,0 +1,150 @@
+# DELTARUNE Chapter 1 playthrough route (see PLAYTHROUGH.md for the format).
+# Legs are tried in order; the first whose room/plot/conditions match is played. When the player
+# is in another room the bot walks there through doors (door graph from the room dump).
+chapter: 1
+# room:plot:party  (party: full, solo, duo, kr, susie, light (Kris+Susie, Light World), lightsolo)
+start: "room_krisroom:0:lightsolo"
+
+doors_extra:
+  # Doors created at run time (not in the room data).
+  room_field_getsusie: [[440, 120, 480, 160, room_field_shop1]]   # obj_getsusieevent, plot >= 38
+
+battle:
+  default: fight
+  # When someone is below 35% HP and there is enough TP: Ralsei's Heal Prayer (spell 1; 0 is Pacify).
+  heal: {3: "magic:1"}
+  enc:
+    12: {1: "act:1"}      # K. Round: Kris ACTs (crown meter), the others fight
+
+legs:
+  # ---------------------------------------------------------------- Light World morning
+  - id: wake
+    room: room_krisroom
+    plot: [0, 0]
+    do: []          # Toriel wakes Kris (obj_krisroom); plot 1 after it
+  - id: car
+    room: room_town_krisyard
+    plot: [1, 1]
+    do: []          # entering the yard starts the drive to school (obj_carcutscene)
+  - id: class
+    room: room_schooldoor
+    plot: [2, 3]
+    do: []          # Alphys' class (obj_classscene), then the lobby scene with Susie on the way up
+  - id: closetdoor
+    room: room_schooldoor
+    plot: [4, 4]
+    do: []          # the supply closet door (obj_darkdoor) starts by itself
+  - id: closet
+    room: room_insidecloset
+    plot: [5, 10]
+    do:
+      - [walk, 760, 90]
+  # ---------------------------------------------------------------- Dark World: cliffs
+  - id: wake_dark
+    room: room_dark1
+    plot: [10, 10]
+    do: []
+  - id: cliffs
+    room: room_dark7
+    plot: [11, 13]
+    do:
+      - [use, obj_dustpile_susie]   # Susie is in this dust pile
+      - [walk, 1800, 660]           # she follows a bit, then runs off on her own (plot 14)
+  - id: chase
+    room: room_castle_outskirts
+    plot: [14, 15]
+    do: []
+  # ---------------------------------------------------------------- Castle Town
+  - id: castlefront
+    room: room_castle_front
+    plot: [16, 21]
+    do:
+      - [walk, 500, 600]
+  - id: tutorial
+    room: room_castle_darkdoor
+    plot: [30, 32]
+    start: "room_castle_front:30:kr"
+    do:
+      - [walk, 440, 250]    # the tutorial (dummy) triggers on the way; the great door scene here (32)
+      - [walk, 440, 160]    # up to the door (y <= 200): plot 33, to the field
+  # ---------------------------------------------------------------- Field of Hopes and Dreams
+  - id: hathy
+    room: room_field_maze
+    plot: [33, 35]
+    start: "room_field_start:33:full"
+    do:
+      - [walk, 1500, 1100]  # Hathy ambush (obj_hathyfightevent)
+  - id: getsusie
+    room: room_field_getsusie
+    plot: [36, 36]
+    start: "room_field_maze:36:kr"
+    do:
+      - [walk, 440, 230]    # Susie rejoins (37)
+  - id: glowpuzzle
+    room: room_field_puzzle2
+    plot: [37, 37]
+    do:
+      # Glow tile puzzle (obj_glowtilepuzz: light every tile 3 times in time, with the whole party).
+      # Shortcut: its only effect is plot 38 (the door in the next room opens).
+      - [log, "glow tile puzzle: shortcut, plot 38"]
+      - [plot, 38]
+  - id: getsusie2
+    room: room_field_getsusie
+    plot: [38, 38]
+    do:
+      - [walk, 120, 240]    # Susie's remark at x >= 80 (39)
+  - id: shop
+    room: room_field_shop1
+    plot: [39, 41]
+    do:
+      - [walk, 120, 230]
+  - id: scarelancer
+    room: room_field3
+    plot: [42, 44]
+    do:
+      - [walk, 860, 250]
+  - id: boxpuzzle
+    room: room_field_boxpuzzle
+    plot: [45, 49]
+    do:
+      - [walk, 320, 220]
+      # Push-block puzzle (obj_boxpuzzle_event: both blocks on the tiles). Shortcut: plot 50 and walk
+      # through the ground block in front of the exit (it is only removed when the room is entered again).
+      - [log, "box puzzle: shortcut, plot 50"]
+      - [plot, 50]
+      - [noclip, 1]
+  # Checker rooms: timed tiles that flash and send you back to the start (obj_ob_checkertile).
+  # Not story: teleport across (shortcut).
+  - id: checkers4
+    room: room_field_checkers4
+    plot: [50, 59]
+    once: room
+    if: [[inroom, room_field_checkers4, "==", 1]]
+    do: [[pos, 1900, 236]]
+  - id: checkers6
+    room: room_field_checkers6
+    plot: [50, 59]
+    once: room
+    if: [[inroom, room_field_checkers6, "==", 1]]
+    do: [[pos, 1900, 236]]
+  - id: checkers1
+    room: room_field_checkers1
+    plot: [50, 59]
+    once: room
+    if: [[inroom, room_field_checkers1, "==", 1]]
+    do: [[pos, 1900, 236]]
+  - id: lancerscare2
+    room: room_field_checkers3
+    plot: [50, 54]
+    do:
+      - [walk, 400, 260]
+  - id: kround
+    room: room_field_checkersboss
+    plot: [55, 59]
+    start: "room_field_checkers7:59:full"
+    do:
+      - [walk, 760, 260]
+  - id: end
+    room: room_forest_savepoint1
+    plot: [60, 9999]
+    end: 1

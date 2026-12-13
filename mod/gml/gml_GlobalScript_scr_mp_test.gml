@@ -314,6 +314,9 @@ function mp_test_input()
 {
     if (global.mp_test == "")
         return;
+    // Playthrough route bot (scr_mp_route).
+    if (mp_test_has("route") || mp_test_has("follow"))
+        mp_route_input();
     var f = global.mp_frame;
     // mashevery:<n> presses every n frames instead of 10 (a slow reader), mashfrom:<n> starts n frames into the room.
     var mash_every = mp_test_arg("mashevery") != "" ? real(mp_test_arg("mashevery")) : 10;

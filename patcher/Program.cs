@@ -65,6 +65,8 @@ static class Program
             }
             return 0;
         }
+        if (args.Length == 3 && args[0] == "--dump-rooms")
+            return DumpRooms(args[1], args[2]);
         if (args.Length >= 3 && args[0] == "--decompile")
         {
             using var f = File.OpenRead(args[1]);
@@ -217,6 +219,7 @@ static class Program
                 var name = m.Groups[1].Value;
                 if (name.StartsWith("obj_mp_") || name.StartsWith("scr_mp_") || known.Contains(name)) continue;
                 if (name.StartsWith("room_") && t.Length > m.Index + m.Length && t[m.Index + m.Length] == '(') continue; // builtin room_* functions
+                if (name is "room_width" or "room_height" or "room_speed" or "room_first" or "room_last" or "room_persistent") continue; // builtin variables
                 missing.Add($"{Path.GetFileName(f)}: {name}");
             }
         }
@@ -266,6 +269,65 @@ static class Program
     {
         var ctx = new Underanalyzer.Decompiler.DecompileContext(new UndertaleModLib.Decompiler.GlobalDecompileContext(data), code, data.ToolInfo.DecompilerSettings);
         return ctx.DecompileToString();
+    }
+
+    // --dump-rooms <data.win> <out.json>: every room in room order (for the playthrough bot's route
+    // tools, tools/routes/): size, creation code, and each instance with its object, parents, mask
+    // box, scale and (short) creation / pre-create code. Doors in Chapter 1 go to rooms by room order.
+    static int DumpRooms(string inPath, string outPath)
+    {
+        using var f = File.OpenRead(inPath);
+        var d = UndertaleIO.Read(f, (w, _) => { }, _ => { });
+        string Code(UndertaleCode c)
+        {
+            if (c == null) return null;
+            try { var s = Decompile(d, c); return s.Length > 1500 ? s.Substring(0, 1500) : s; }
+            catch (Exception e) { return "// decompile failed: " + e.Message; }
+        }
+        var order = d.GeneralInfo.RoomOrder.Select(r => r.Resource?.Name.Content).ToList();
+        var objs = new Dictionary<string, object>();
+        foreach (var o in d.GameObjects)
+        {
+            var parents = new List<string>();
+            for (var p = o.ParentId; p != null && parents.Count < 10; p = p.ParentId) parents.Add(p.Name.Content);
+            var m = o.TextureMaskId ?? o.Sprite;
+            objs[o.Name.Content] = new Dictionary<string, object>
+            {
+                ["parents"] = parents,
+                ["sprite"] = o.Sprite?.Name.Content,
+                // Mask box relative to the instance's origin (unscaled).
+                ["box"] = m == null ? null : new[] { m.MarginLeft - m.OriginX, m.MarginTop - m.OriginY, m.MarginRight + 1 - m.OriginX, m.MarginBottom + 1 - m.OriginY },
+            };
+        }
+        var rooms = new List<object>();
+        foreach (var r in d.Rooms)
+        {
+            var insts = new List<object>();
+            foreach (var layer in r.Layers ?? new())
+                if (layer.InstancesData != null)
+                    foreach (var i in layer.InstancesData.Instances)
+                    {
+                        var n = i.ObjectDefinition?.Name.Content;
+                        if (n == null) continue;
+                        var e = new Dictionary<string, object> { ["obj"] = n, ["x"] = i.X, ["y"] = i.Y, ["id"] = i.InstanceID };
+                        if (i.ScaleX != 1) e["sx"] = i.ScaleX;
+                        if (i.ScaleY != 1) e["sy"] = i.ScaleY;
+                        var cc = Code(i.CreationCode); if (cc != null) e["cc"] = cc;
+                        var pc = Code(i.PreCreateCode); if (pc != null) e["pc"] = pc;
+                        insts.Add(e);
+                    }
+            rooms.Add(new Dictionary<string, object>
+            {
+                ["name"] = r.Name.Content,
+                ["order"] = order.IndexOf(r.Name.Content),
+                ["w"] = r.Width, ["h"] = r.Height,
+                ["cc"] = Code(r.CreationCodeId),
+                ["inst"] = insts,
+            });
+        }
+        File.WriteAllText(outPath, System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object> { ["order"] = order, ["objects"] = objs, ["rooms"] = rooms }));
+        Console.WriteLine($"{rooms.Count} rooms -> {outPath}");
+        return 0;
     }
 
     static bool TrimmedContains(string hay, string needle)
