@@ -1,0 +1,41 @@
+# DELTARUNE Chapter 2 playthrough route (see PLAYTHROUGH.md for the format). Work in progress:
+# legs are "go to the room where the story goes on" (sweepgen.py's room/plot story points).
+chapter: 2
+start: "room_krisroom:0:lightsolo"
+end_rooms: []
+
+battle:
+  default: fight
+  heal: {3: "magic:1"}
+
+legs:
+  # ---------------------------------------------------------------- Light World
+  - id: wake
+    room: room_krisroom
+    plot: [0, 0]
+    do: []
+  - id: toschool
+    room: room_alphysclass
+    plot: [1, 2]
+    do: []
+  - id: library
+    room: room_library
+    plot: [3, 4]
+    do: []
+  - id: class2
+    room: room_alphysclass
+    plot: [5, 5]
+    do: []
+  - id: lobby
+    room: room_schoollobby
+    plot: [6, 6]
+    do: []
+  # ---------------------------------------------------------------- Castle Town
+  - id: castletown
+    room: room_castle_town
+    plot: [7, 7]
+    do: []
+  - id: end
+    room: room_castle_town
+    plot: [8, 999]
+    end: 1

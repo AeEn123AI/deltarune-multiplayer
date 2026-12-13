@@ -643,7 +643,11 @@ function mp_sync_tick()
     if (battle && !global.mp_battle_seen)
     {
         global.mp_battle_seen = 1;
-        if (!global.mp_battle_pulled && (global.mp_sstate == 0 || global.mp_sstate == 1))
+        // (Also when following: the same cutscene runs in the leader's game and mine, and my copy
+        // got to the fight first. The leader's copy was just removed as a repeat of my story battle
+        // (mp_sb_kill_triggers), so without the pull the leader would never get into the fight and
+        // stay in the cutscene for good; found by the route bot, Chapter 1 castle front.)
+        if (!global.mp_battle_pulled && (global.mp_sstate == 0 || global.mp_sstate == 1 || global.mp_sstate == 2))
             mp_send_pull(1);
     }
     if (!battle && global.mp_battle_seen && !instance_exists(obj_battlecontroller))

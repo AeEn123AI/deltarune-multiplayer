@@ -13,6 +13,9 @@ B="mash,bot,botrand,watchplot,log,check"
 # name -> chapter | seconds | host tokens | client tokens | story progress at the end (at least)
 declare -A S=(
   [c1_castle]="1|430|party,solo,room:room_castle_front,plot:10,$B,weak|party,solo,room:room_castle_front,plot:10,$B,weak|30"
+  # Both play the same scene and the client's copy reaches the fight first (the host reads slowly):
+  # the host must be pulled into the client's battle (found by the route bot, 2026-12-13).
+  [c1_castle_clientfirst]="1|700|party,solo,room:room_castle_front,plot:10,$B,weak,mashevery:20|party,solo,room:room_castle_front,plot:10,$B,weak|30"
   [c1_tutorial]="1|300|party,room:room_castle_tutorial,plot:30,walk:r:100:300,$B,weak|party,room:room_castle_front,plot:30,$B,weak|31"
   [c1_hathy]="1|300|party,room:room_field_maze,plot:35,pos:1250:1000,walk:r:100:40,$B,weak|party,room:room_field1,plot:35,$B,weak|36"
   [c1_lancer]="1|330|party,room:room_field3,plot:44,pos:700:250,$B,weak|party,room:room_field1,plot:44,$B,weak|45"

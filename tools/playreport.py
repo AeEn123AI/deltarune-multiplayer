@@ -4,6 +4,8 @@
 Per player: rooms reached (in order), story progress, battles, route legs, how far the route got.
 Issues (with time since the start, the player, a screenshot if one was taken near it, and a log excerpt):
   crash        [MPCRASH] (the mod's crash handler: exception text, room, plot)
+  battle-alone a client in a battle the host (free, or stuck in a scene) never joined
+  desync-end   the players' story progress differs at the end of the run
   room-loop    the player keeps going back and forth between two rooms (door loop)
   softlock     no progress (room/plot/leg/battle turn) for --softlock seconds ("[ROUTE] ... idle")
   battle-twice the same story encounter started more than once in one game (BATTLE-START), or a
@@ -184,7 +186,8 @@ def main():
                         apart_since[n] = None
         # Stuck in battle: client battle flag long after the host left battle.
         for n in names[1:]:
-            hb = [(ts, d.get("bat")) for ts, d in chk["host"]]
+            hb = [(ts, d.get("bat"), d) for ts, d in chk["host"]]
+            host_fought = False
             cb = [(ts, d.get("bat")) for ts, d in chk[n]]
             j = 0
             host_free_since = None
@@ -199,9 +202,16 @@ def main():
                     host_free_since = host_free_since or hb[j][0]
                 else:
                     host_free_since = None
+                if not hfree:
+                    host_fought = True
                 if bat != "0" and host_free_since and ts - host_free_since > 30 and ts - last_rep > 300:
                     last_rep = ts
-                    issue("stuck-battle", n, ts, "%s still in a battle %ds after the host's ended" % (n, ts - host_free_since))
+                    if host_fought:
+                        issue("stuck-battle", n, ts, "%s still in a battle %ds after the host's ended" % (n, ts - host_free_since))
+                    else:
+                        # (the host was never pulled into this player's battle)
+                        issue("battle-alone", n, ts, "%s in a battle that the host (in %s, sst=%s ia=%s) never joined" % (
+                            n, hb[j][2].get("room"), hb[j][2].get("sst"), hb[j][2].get("ia")))
 
     # Final state comparison.
     final = {}
@@ -209,6 +219,10 @@ def main():
         if chk[name]:
             d = chk[name][-1][1]
             final[name] = {k: d.get(k) for k in KEYS + ("room",)}
+    # At the end, everyone should be at the same story point.
+    if len(final) > 1 and len({f.get("plot") for f in final.values()}) > 1:
+        last_ts = max(chk[n][-1][0] or 0 for n in final)
+        issue("desync-end", "all", last_ts, "story differs at the end: " + ", ".join("%s plot=%s room=%s" % (n, f.get("plot"), f.get("room")) for n, f in final.items()))
     rep = {"meta": meta, "players": players, "issues": sorted(issues, key=lambda e: e["t"]), "final": final}
     json.dump(rep, open(os.path.join(out, "report.json"), "w"), indent=1)
     md = ["# Playthrough report: chapter %d, %s%s" % (meta["chapter"], meta["mode"], (", " + meta["scenario"]) if meta["clients"] else ""),

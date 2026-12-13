@@ -391,7 +391,12 @@ function mp_rt_plan(tx, ty)
     }
     if (!ok)
     {
-        mp_rt_log("no path to " + string(tx) + "," + string(ty) + " (free spot " + string(g[0]) + "," + string(g[1]) + ") from " + string(round(obj_mainchara.x)) + "," + string(round(obj_mainchara.y)));
+        // (once per goal area: a follower replans every few frames towards a moving player)
+        if (!variable_global_exists("mp_rt_nopath") || point_distance(global.mp_rt_nopath[0], global.mp_rt_nopath[1], tx, ty) > 200 || global.mp_rt_nopath[2] != room)
+        {
+            global.mp_rt_nopath = [tx, ty, room];
+            mp_rt_log("no path to " + string(tx) + "," + string(ty) + " (free spot " + string(g[0]) + "," + string(g[1]) + ") from " + string(round(obj_mainchara.x)) + "," + string(round(obj_mainchara.y)));
+        }
         path_clear_points(global.mp_rt_path);
         path_add_point(global.mp_rt_path, tx, ty, 100);
         global.mp_rt_pathi = 0;

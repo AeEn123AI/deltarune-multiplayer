@@ -48,22 +48,27 @@ def sh(cmd, **kw):
     return subprocess.run(cmd, **kw)
 
 
+def a_port(a):
+    return PORT + (a.disp - 91)
+
+
 class Game:
     def __init__(self, idx, a, tokens, out, join):
         self.idx, self.a, self.tokens, self.out, self.join = idx, a, tokens, out, join
-        self.disp = 91 + idx
+        self.disp = a.disp + idx
         self.name = "host" if idx == 0 else "client%d" % idx
         self.log = os.path.join(out, self.name + ".log")
         self.proc = None
         self.starts = 0
 
     def start(self):
-        args = ["-mptest", self.tokens]
+        # (dspN: an unused test token that names this game's display, so kill() only hits this game)
+        args = ["-mptest", self.tokens + ",dsp%d" % self.disp]
         if self.idx == 0:
             if self.a.mode != "solo":
-                args = ["-mphost", "-mpname", "Host", "-mpchar", "1", "-mpport", str(PORT)] + args
+                args = ["-mphost", "-mpname", "Host", "-mpchar", "1", "-mpport", str(a_port(self.a))] + args
         else:
-            args = ["-mpjoin", "127.0.0.1:%d" % PORT, "-mpname", "P%d" % (self.idx + 1), "-mpchar", str(self.idx + 1)] + args
+            args = ["-mpjoin", "127.0.0.1:%d" % a_port(self.a), "-mpname", "P%d" % (self.idx + 1), "-mpchar", str(self.idx + 1)] + args
         mode = "a" if self.starts else "w"
         self.starts += 1
         self.proc = subprocess.Popen([os.path.join(ROOT, "tools/run_game.sh"), str(self.disp), os.path.join(ROOT, "build/game"),
@@ -71,9 +76,7 @@ class Game:
 
     def kill(self):
         # Only this game: its command line names its display's Xvfb? No - match its log-less args.
-        pat = "DELTARUNE.exe.*-mpname %s " % ("Host" if self.idx == 0 else "P%d" % (self.idx + 1))
-        if self.a.mode == "solo":
-            pat = "DELTARUNE.exe"
+        pat = "DELTARUNE.exe.*,dsp%d" % self.disp
         sh(["pkill", "-f", pat])
         if self.proc:
             try:
@@ -145,6 +148,7 @@ def main():
     ap.add_argument("--extra", default="", help="extra host tokens")
     ap.add_argument("--cextra", default="", help="extra client tokens")
     ap.add_argument("--nobuild", action="store_true")
+    ap.add_argument("--disp", type=int, default=91, help="first X display (host); clients use the next ones; the port moves along")
     ap.add_argument("--shots", type=int, default=300, help="overview screenshot every N seconds (default 300)")
     a = ap.parse_args()
     ch = a.chapter
@@ -199,13 +203,15 @@ def main():
     json.dump(meta, open(os.path.join(out, "meta.json"), "w"), indent=1)
     print("[play] %s: host %s | clients %s" % (tag, ht, ct if a.clients else "-"), flush=True)
 
-    sh(["pkill", "-x", "DELTARUNE.exe"])
-    time.sleep(1)
-    if a.netem:
-        sh(["sudo", "-n", "/sbin/tc", "qdisc", "add", "dev", "lo", "root", "netem"] + a.netem.split(), check=True)
     games = [Game(0, a, ht, out, False)]
     for i in range(1, a.clients + 1):
         games.append(Game(i, a, ct, out, True))
+    # (only games left over on our displays: other tests may run on other displays)
+    for g in games:
+        sh(["pkill", "-f", "DELTARUNE.exe.*,dsp%d" % g.disp])
+    time.sleep(1)
+    if a.netem:
+        sh(["sudo", "-n", "/sbin/tc", "qdisc", "add", "dev", "lo", "root", "netem"] + a.netem.split(), check=True)
     t0 = time.time()
     try:
         games[0].start()
@@ -219,7 +225,6 @@ def main():
             g.shot("end")
         for g in games:
             g.kill()
-        sh(["pkill", "-x", "DELTARUNE.exe"])
         if a.netem:
             sh(["sudo", "-n", "/sbin/tc", "qdisc", "del", "dev", "lo", "root"])
     rep = subprocess.run([sys.executable, os.path.join(ROOT, "tools/playreport.py"), out], capture_output=True, text=True)

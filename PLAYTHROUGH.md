@@ -58,6 +58,8 @@ Output: `work/play/<chapter>_<mode>[_<scenario>]/`: `host.log`, `clientN.log`, `
 | softlock | no progress (room, story, route leg, battle phase) for the softlock time |
 | battle-twice | a story encounter started more than once in one game (`BATTLE-START`) |
 | stuck-battle | a client still in a battle 30 s after the host's battle ended |
+| battle-alone | a client in a battle the host never joined (host free or stuck in its scene) |
+| desync-end | the players' story progress (plot) differs at the end of the run |
 | desync | shared state (plot, gold, party, flags, items, HP) differs between players for > 20 s while everyone is free |
 | room-apart | (follow) a client in another room than the host for > 120 s while both are free |
 | room-loop | going back and forth between two rooms (a door that sends you straight back) |
