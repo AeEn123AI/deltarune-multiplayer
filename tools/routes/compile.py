@@ -60,10 +60,10 @@ def doors(ch, d, route):
             b = R.box(d, i)
             if dest and b and dest in d["order"]:
                 lst.append(b + [dest])
-        for e in (route.get("doors_extra") or {}).get(r["name"], []):
-            lst.append(list(e))
         drop = (route.get("doors_drop") or {}).get(r["name"], [])
         lst = [x for x in lst if x[4] not in drop]
+        for e in (route.get("doors_extra") or {}).get(r["name"], []):
+            lst.append(list(e))
         if lst:
             res[r["name"]] = lst
     return res

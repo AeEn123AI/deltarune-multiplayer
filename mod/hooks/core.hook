@@ -211,3 +211,11 @@ mp_enemy_touched();
 @prepend gml_Object_obj_overworldenemy_parent_Other_10
 mp_enemy_touched();
 #chapters all
+
+;; Playthrough route bot (test builds only; a no-op otherwise): note when the player interacts with something.
+@regex gml_GlobalScript_scr_interact
+(function scr_interact\([^)]*\)\s*\{)
+@with
+$1
+    mp_route_interacted(id);
+@end

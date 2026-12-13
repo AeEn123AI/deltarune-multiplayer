@@ -255,10 +255,17 @@ static class Program
     }
 
     // "// @chapters 1,2" on the first line restricts a file to those chapters.
+    // A mod file's header (first lines) may limit it to some chapters ("// @chapters 2,3") or to
+    // one build variant: "// @testonly" files (the playthrough bot) are only built with
+    // DRM_TESTBUILD=1 (tools/build.sh), "// @release" files (their stubs) only without it.
     static bool ChapterAllowed(string text, int chapter)
     {
-        var first = text.Split('\n')[0].Trim();
-        if (!first.StartsWith("// @chapters")) return true;
+        var head = text.Split('\n').Take(3).Select(l => l.Trim()).ToList();
+        bool test = Environment.GetEnvironmentVariable("DRM_TESTBUILD") == "1";
+        if (head.Contains("// @testonly") && !test) return false;
+        if (head.Contains("// @release") && test) return false;
+        var first = head.FirstOrDefault(l => l.StartsWith("// @chapters"));
+        if (first == null) return true;
         return first.Substring(12).Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
             .Select(int.Parse).Contains(chapter);
     }

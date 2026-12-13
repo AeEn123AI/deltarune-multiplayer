@@ -4,6 +4,8 @@
 # with automated test flags, waits, then screenshots every instance.
 set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
+# Test build: includes the playthrough route bot ("// @testonly" mod files).
+export DRM_TESTBUILD=1
 CH=$1; SECS=$2; HT=$3; CT=$4; NC=${5:-1}
 OUT=${MPTEST_OUT:-$ROOT/work/test}
 mkdir -p "$OUT"; rm -f "$OUT"/*.log "$OUT"/*.png

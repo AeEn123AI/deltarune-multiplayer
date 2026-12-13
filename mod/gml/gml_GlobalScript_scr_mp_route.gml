@@ -1,6 +1,8 @@
+// @testonly
 // DELTARUNE Multiplayer - playthrough route bot (test automation only).
 //
-// Enabled only with -mptest "route,..." (never in normal play: global.mp_test is "" without -mptest).
+// Test builds only (DRM_TESTBUILD=1, tools/build.sh; release builds get scr_mp_route_stub instead),
+// and then only with -mptest "route,..." / "follow".
 // The route file is tools/routes/chN.json compiled by tools/routes/compile.py and copied by
 // tools/playthrough.sh to the save folder as mp_route.json. See PLAYTHROUGH.md for the format.
 //
@@ -58,6 +60,7 @@ function mp_rt_init()
     global.mp_rt_enc = -1;
     global.mp_rt_hint = 0;
     global.mp_rt_sawia = 0;
+    global.mp_rt_usetry = 0;
     global.mp_rt_heldf = 0;
     global.mp_rt_best = 999999;
     global.mp_rt_bestf = 0;
@@ -310,7 +313,8 @@ function mp_rt_plan(tx, ty)
         mp_rt_build_grid();
     if (global.mp_rt_path < 0)
         global.mp_rt_path = path_add();
-    var g = mp_rt_nearest_free(tx, ty);
+    // (Doors on the room's edge put the target outside it: plan to the edge, then push on.)
+    var g = mp_rt_nearest_free(clamp(tx, 0, room_width - 1), clamp(ty, 0, room_height - 1));
     global.mp_rt_goal = [tx, ty];
     var ok = false;
     with (obj_mainchara)
@@ -529,6 +533,21 @@ function mp_rt_nav(goal)
     return global.mp_rt_navbox;
 }
 
+// Warp (shortcut / no door path). In multiplayer the mod's own warp; alone, its placing code
+// doesn't run (mp_world_tick), so place the player here on arrival.
+function mp_rt_warp(rm, xx, yy)
+{
+    if (mp_on())
+    {
+        mp_warp(rm, xx, yy, 0);
+        return;
+    }
+    global.mp_rt_warpto = [rm, xx, yy];
+    global.entrance = 0;
+    global.interact = 3;
+    room_goto(rm);
+}
+
 // ---------------------------------------------------------------- per-frame entry
 
 function mp_route_input()
@@ -563,9 +582,23 @@ function mp_route_input()
         mp_rt_choice();
         return;
     }
+    if (mp_rt_ui())
+        return;
     if (!instance_exists(obj_mainchara) || global.interact != 0 || instance_exists(obj_dialoguer))
     {
         global.mp_rt_sawia = 1;
+        // A menu that Z alone doesn't get through (no progress for 25 s): try arrows too.
+        if ((current_time - global.mp_rt_prog) > 25000 && (f mod 10) == 0)
+        {
+            var fz = floor(f / 10) mod 6;
+            if (fz == 1)
+                global.input_pressed[0] = 1;
+            else if (fz == 3)
+                global.input_pressed[1] = 1;
+            else
+                global.input_pressed[4] = 1;
+            return;
+        }
         // Dialogue / cutscene / title: press Z.
         if ((f mod 5) == 0)
             global.input_pressed[4] = 1;
@@ -577,6 +610,48 @@ function mp_route_input()
         return;
     }
     mp_rt_roam();
+}
+
+// Route "ui": {object: {"keys": "ZZDZ...", "delay": frames, "gap": frames}}: while that object exists,
+// press these keys (Z X C, D R U L) instead of mashing Z (custom menus, e.g. the Thrash Machine designer).
+function mp_rt_ui()
+{
+    var ui = mp_rt_get(global.mp_rt, "ui", -1);
+    if (!is_struct(ui))
+        return false;
+    var names = variable_struct_get_names(ui);
+    for (var i = 0; i < array_length(names); i++)
+    {
+        var o = asset_get_index(names[i]);
+        if (o < 0 || !instance_exists(o))
+            continue;
+        var u = variable_struct_get(ui, names[i]);
+        var inst = instance_find(o, 0);
+        if (!variable_global_exists("mp_rt_uiinst") || global.mp_rt_uiinst != inst)
+        {
+            global.mp_rt_uiinst = inst;
+            global.mp_rt_uif = 0;
+            mp_rt_log("ui " + names[i]);
+        }
+        global.mp_rt_uif += 1;
+        var keys = mp_rt_get(u, "keys", "");
+        var t = global.mp_rt_uif - mp_rt_get(u, "delay", 30);
+        var gap = mp_rt_get(u, "gap", 10);
+        if (t < 0)
+            return true;
+        var k = floor(t / gap);
+        if (k >= string_length(keys))
+            return false;
+        if ((t mod gap) == 0)
+        {
+            var ch = string_char_at(keys, k + 1);
+            var ki = string_pos(ch, "DRULZXC") - 1;
+            if (ki >= 0)
+                global.input_pressed[ki] = 1;
+        }
+        return true;
+    }
+    return false;
 }
 
 // Progress tracking: room / plot / leg changes, idle warnings.
@@ -600,6 +675,17 @@ function mp_rt_watch()
         global.mp_rt_room = room;
         global.mp_rt_prog = current_time;
         mp_rt_log("enter");
+        if (variable_global_exists("mp_rt_warpto") && is_array(global.mp_rt_warpto) && global.mp_rt_warpto[0] == room)
+        {
+            if (global.mp_rt_warpto[1] != -99999 && instance_exists(obj_mainchara))
+            {
+                obj_mainchara.x = global.mp_rt_warpto[1];
+                obj_mainchara.y = global.mp_rt_warpto[2];
+            }
+            if (global.interact == 3)
+                global.interact = 0;
+            global.mp_rt_warpto = -1;
+        }
         global.mp_rt_rdone = array_create(0);
         global.mp_rt_noclip = 0;
         global.mp_noclip = 0;
@@ -708,7 +794,7 @@ function mp_rt_roam()
         {
             mp_rt_log("no door path to " + L.room + ": warping");
             var wp = mp_rt_get(L, "at", [-99999, 0]);
-            mp_warp(asset_get_index(L.room), wp[0], wp[1], 0);
+            mp_rt_warp(asset_get_index(L.room), wp[0], wp[1]);
         }
         return;
     }
@@ -787,6 +873,24 @@ function mp_rt_action(a, t)
         case "use":
             // ["use", "obj_name"(, x, y)]: the instance (nearest to x, y), from a free side; press Z
             return mp_rt_use(a, t);
+        case "pick":
+            // ["pick", "obj", "var", {"value": [x0, y0, x1, y1], ...}]: walk into the box for that
+            // instance variable's value (e.g. the forest maze's right exit)
+            var po = asset_get_index(a[1]);
+            if (po < 0 || !instance_exists(po))
+                return t > 60;
+            var pv = string(variable_instance_get(instance_find(po, 0), a[2]));
+            var pb = mp_rt_get(a[3], pv, -1);
+            if (!is_array(pb))
+            {
+                if (t == 1)
+                    mp_rt_log("pick: no box for " + a[2] + "=" + pv);
+                return t > 60;
+            }
+            if (t == 1)
+                mp_rt_log("pick " + a[2] + "=" + pv);
+            mp_rt_walk_box(pb);
+            return false;
         case "face":
             global.input_held[a[1]] = 1;
             return t > 2;
@@ -813,12 +917,20 @@ function mp_rt_action(a, t)
             global.plot = a[1];
             mp_rt_log("set plot " + string(a[1]));
             return true;
+        case "atleast":
+            // ["atleast", "gold", 40]: a global at least this (test starts that skip earning it)
+            if (variable_global_get(a[1]) < a[2])
+            {
+                mp_rt_log("shortcut: " + a[1] + " " + string(variable_global_get(a[1])) + " -> " + string(a[2]));
+                variable_global_set(a[1], a[2]);
+            }
+            return true;
         case "setvar":
             variable_global_set(a[1], a[2]);
             return true;
         case "warp":
             mp_rt_log("warp " + a[1]);
-            mp_warp(asset_get_index(a[1]), a[2], a[3], 0);
+            mp_rt_warp(asset_get_index(a[1]), a[2], a[3]);
             return true;
         case "noclip":
             global.mp_noclip = a[1];
@@ -849,6 +961,14 @@ function mp_rt_action(a, t)
     return true;
 }
 
+// Prepended to scr_interact (core.hook): the player pressed Z on an interactable.
+function mp_route_interacted(inst)
+{
+    global.mp_rt_sawia = 1;
+    if (variable_global_exists("mp_rt") && global.mp_rt_ok && mp_test_has("logobj"))
+        mp_rt_log("interacted with " + object_get_name(inst.object_index));
+}
+
 // Interact with an object instance: stand next to it (a free side), face it, press Z.
 function mp_rt_use(a, t)
 {
@@ -877,23 +997,51 @@ function mp_rt_use(a, t)
         var mcx = (m[0] + m[2]) / 2;
         var mcy = (m[1] + m[3]) / 2;
         var spots = [[cx - mcx, inst.bbox_bottom + 3 - m[1], 2], [cx - mcx, inst.bbox_top - 3 - m[3], 0], [inst.bbox_left - 3 - m[2], cy - mcy, 1], [inst.bbox_right + 3 - m[0], cy - mcy, 3]];
-        var best = -1;
-        var bd = 999999;
         var tries = variable_global_exists("mp_rt_usetry") ? global.mp_rt_usetry : 0;
+        // Rank the sides: reachable (a path exists) first, then nearer; the k-th try uses the k-th.
+        if (global.mp_rt_gridroom != room || global.mp_rt_grid < 0)
+            mp_rt_build_grid();
+        if (global.mp_rt_path < 0)
+            global.mp_rt_path = path_add();
+        var usc = array_create(4, 0);
+        var st = mp_rt_nearest_free(obj_mainchara.x, obj_mainchara.y);
         for (var k = 0; k < 4; k++)
         {
-            var sp = spots[(k + tries) mod 4];
-            if (!mp_rt_free(sp[0], sp[1]))
-                continue;
-            var dd = point_distance(obj_mainchara.x, obj_mainchara.y, sp[0], sp[1]);
-            if (dd < bd)
+            var sp = spots[k];
+            // Not free right next to it (a wall strip in between): back off up to 30 px.
+            var bdxs = [0, 0, -1, 1];
+            var bdys = [1, -1, 0, 0];
+            var bdx = bdxs[k];
+            var bdy = bdys[k];
+            var st2 = 0;
+            while (st2 <= 30 && !mp_rt_free(sp[0] + bdx * st2, sp[1] + bdy * st2))
+                st2 += 2;
+            if (st2 <= 30)
             {
-                bd = dd;
-                best = sp;
+                sp[0] += bdx * st2;
+                sp[1] += bdy * st2;
+                spots[k] = sp;
+            }
+            usc[k] = point_distance(obj_mainchara.x, obj_mainchara.y, sp[0], sp[1]);
+            if (!mp_rt_free(sp[0], sp[1]))
+                usc[k] += 200000;
+            else if (!mp_grid_path(global.mp_rt_grid, global.mp_rt_path, st[0], st[1], sp[0], sp[1], 1))
+                usc[k] += 100000;
+        }
+        var order = [0, 1, 2, 3];
+        for (var p1 = 0; p1 < 4; p1++)
+        {
+            for (var p2 = p1 + 1; p2 < 4; p2++)
+            {
+                if (usc[order[p2]] < usc[order[p1]])
+                {
+                    var tmp = order[p1];
+                    order[p1] = order[p2];
+                    order[p2] = tmp;
+                }
             }
         }
-        if (!is_array(best))
-            best = spots[tries mod 4];
+        var best = spots[order[tries mod 4]];
         global.mp_rt_usespot = [round(best[0]), round(best[1]), best[2]];
         global.mp_rt_sawia = 0;
         mp_rt_log("use " + a[1] + " bbox " + string(inst.bbox_left) + "," + string(inst.bbox_top) + "," + string(inst.bbox_right) + "," + string(inst.bbox_bottom) + " from " + string(global.mp_rt_usespot[0]) + "," + string(global.mp_rt_usespot[1]) + " facing " + string(global.mp_rt_usespot[2]) + " (try " + string(tries) + ")");
@@ -916,7 +1064,7 @@ function mp_rt_use(a, t)
     }
     if ((global.mp_rt_sawia && global.mp_rt_usewait > 5) || global.mp_rt_usewait > 20)
     {
-        if (!global.mp_rt_sawia && t < 1500)
+        if (!global.mp_rt_sawia && t < 1500 && global.mp_rt_usetry < 7)
         {
             // Nothing happened: try another side.
             global.mp_rt_usetry = (variable_global_exists("mp_rt_usetry") ? global.mp_rt_usetry : 0) + 1;
@@ -924,6 +1072,8 @@ function mp_rt_use(a, t)
             global.mp_rt_actf = 0;
             return false;
         }
+        if (!global.mp_rt_sawia)
+            mp_rt_log("use " + a[1] + ": nothing happened, giving up");
         global.mp_rt_usetry = 0;
         return true;
     }

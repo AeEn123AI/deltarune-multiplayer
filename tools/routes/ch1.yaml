@@ -8,6 +8,19 @@ start: "room_krisroom:0:lightsolo"
 doors_extra:
   # Doors created at run time (not in the room data).
   room_field_getsusie: [[440, 120, 480, 160, room_field_shop1]]   # obj_getsusieevent, plot >= 38
+  room_forest_savepoint_relax: [[240, 0, 320, 5, room_forest_maze1]]
+  room_forest_fightsusie: [[1220, 200, 1240, 300, room_forest_afterthrash2]]   # obj_doorX before plot 150
+doors_drop:
+  # Doors whose destination depends on the story or the player (obj_doorX code); the legs handle them.
+  room_forest_savepoint_relax: [room_forest_maze1]
+  room_forest_maze1: [room_forest_savepoint_relax]
+  room_forest_maze2: [room_forest_savepoint_relax]
+  room_forest_maze_susie: [room_forest_savepoint_relax]
+  room_forest_fightsusie: [room_forest_castlefront]
+
+ui:
+  # Thrash Machine designer: head (Z, pick), body, feet, DONE, confirm.
+  obj_thrashcontroller: {keys: "ZZDZZDZZDZZ", delay: 240, gap: 12}
 
 battle:
   default: fight
@@ -144,7 +157,80 @@ legs:
     start: "room_field_checkers7:59:full"
     do:
       - [walk, 760, 260]
+  # ---------------------------------------------------------------- Forest
+  - id: suits
+    room: room_forest_puzzle1
+    plot: [60, 71]
+    start: "room_forest_savepoint1:60:full"
+    do:
+      # Suits puzzle (obj_suitspuzz, solution [3, 4, 3]): the buttons add a spade (1st), a heart (2nd),
+      # the 3rd swaps spade<->club / heart<->diamond: spade, heart, spade, swap.
+      - [use, obj_suitspuzz_button, 176, 200]
+      - [use, obj_suitspuzz_button, 236, 200]
+      - [use, obj_suitspuzz_button, 176, 200]
+      - [use, obj_suitspuzz_button, 296, 200]
+      - [wait, 30]
+  - id: toclover
+    room: room_forest_savepoint2
+    plot: [72, 79]
+    do:
+      # Lancer's bake sale: buy (choice 0, 40 D$) -> plot 80
+      - [atleast, gold, 40]
+      - [use, obj_npc_room, 1060, 80]
+      - [wait, 30]
+  - id: area5
+    room: room_forest_area5
+    plot: [80, 84]
+    once: room
+    if: [[inroom, room_forest_area5, "==", 1]]
+    do:
+      # Tree in front of the exit (obj_tempblock_room) goes when flag 237 is set (the bushes puzzle).
+      # Shortcut: set it and step past the tree.
+      - [flag, 237, 1]
+      - [pos, 1580, 520]
+  - id: torelax
+    room: room_forest_savepoint_relax
+    plot: [80, 84]
+    do:
+      - [walk, 280, 20]       # obj_event_room: y <= 40 (85)
+  - id: tomaze
+    room: room_forest_maze1
+    plot: [85, 89]
+    do: []
+  # Forest maze: obj_forestmaze_controller.proper_choice is the exit Lancer runs to.
+  - id: maze1
+    room: room_forest_maze1
+    plot: [85, 119]
+    once: room
+    if: [[inroom, room_forest_maze1, "==", 1]]
+    do:
+      - [pick, obj_forestmaze_controller, proper_choice, {"0": [160, 0, 240, 10], "1": [400, 0, 480, 10]}]
+  - id: mazesusie
+    room: room_forest_maze_susie
+    plot: [85, 119]
+    once: room
+    if: [[inroom, room_forest_maze_susie, "==", 1]]
+    do:
+      - [walk, 300, 300]
+      - [to, 280, 0, 360, 10]
+  - id: maze2
+    room: room_forest_maze2
+    plot: [85, 119]
+    once: room
+    if: [[inroom, room_forest_maze2, "==", 1]]
+    do:
+      - [pick, obj_forestmaze_controller, proper_choice, {"2": [120, 0, 200, 10], "3": [280, 0, 360, 10], "4": [440, 0, 520, 10]}]
+  - id: mazeenter
+    room: room_forest_maze1
+    plot: [90, 119]
+    do: []
+  - id: fightsusie
+    room: room_forest_fightsusie
+    plot: [120, 129]
+    start: "room_forest_savepoint3:120:full"
+    do:
+      - [walk, 400, 200]
   - id: end
-    room: room_forest_savepoint1
-    plot: [60, 9999]
+    room: room_forest_afterthrash2
+    plot: [130, 9999]
     end: 1
