@@ -22,20 +22,48 @@ legs:
     room: room_library
     plot: [3, 4]
     do: []
-  - id: class2
-    room: room_alphysclass
-    plot: [5, 5]
-    do: []
   - id: lobby
     room: room_schoollobby
+    plot: [5, 5]
+    start: "room_alphysclass:5:lightsolo"
+    do: []          # Susie drags Kris off (obj_ch2_lw_cutscenes_short): plot 6
+  - id: schooldoor
+    room: room_schooldoor
     plot: [6, 6]
+    do: []          # the closet: plot 7, into the Dark World
+  # ---------------------------------------------------------------- Dark World: Castle Town again
+  # (story points from tools/sweepgen.py 2: the rooms whose objects check these plot values)
+  - id: arrive
+    room: room_dw_castle_area_2
+    plot: [7, 9]
+    start: "room_dw_castle_area_1:7:duo"
     do: []
-  # ---------------------------------------------------------------- Castle Town
-  - id: castletown
-    room: room_castle_town
-    plot: [7, 7]
+  - id: transformed
+    room: room_dw_castle_area_2_transformed
+    plot: [10, 11]
+    do: []
+  - id: ralseicastle
+    room: room_dw_ralsei_castle_1f
+    plot: [12, 12]
+    do: []
+  - id: castle2f
+    room: room_dw_ralsei_castle_2f
+    plot: [13, 14]
+    do: []
+  - id: susieroom
+    room: room_dw_castle_rooms_susie
+    plot: [15, 15]
+    do: []
+  - id: area1
+    room: room_dw_castle_area_1
+    plot: [16, 18]
+    do: []
+  # ---------------------------------------------------------------- Light World: library
+  - id: library2
+    room: room_library
+    plot: [19, 29]
     do: []
   - id: end
-    room: room_castle_town
-    plot: [8, 999]
+    room: room_library
+    plot: [30, 999]
     end: 1

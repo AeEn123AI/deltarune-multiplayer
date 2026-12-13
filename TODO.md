@@ -5,6 +5,39 @@ Port forwarding (UDP 26510) stays the way to play online; no relay server.
 
 * F7 / "Stop all music and sounds" (F9 menu): `audio_stop_all()`, for when the music desyncs; rooms start their song again on the next room entry (2026-10-11).
 
+## Playthrough bot (route bot), 2026-12-13
+
+A test bot that plays the chapters by itself in the modded game (`scr_mp_route`, test builds only), alone
+or in multiplayer, with route files per chapter (`tools/routes/chN.yaml`), a runner and a report
+(`tools/playthrough.py`, `tools/playreport.py`, `tools/playthrough.sh`). How it works and how to run it:
+PLAYTHROUGH.md.
+
+### How far the bot gets
+
+| Chapter | Solo | Multiplayer (host + followers) |
+|---|---|---|
+| 1 | Whole chapter, in segments (`--from <leg>`): bedroom (test start) to the chapter end (`room_myroom_dark`, credits). All story battles; K. Round won with ACT; the castle's block puzzles, the suits puzzle, the forest maze and the Thrash Machine done properly. Shortcuts: the glow-tile puzzle, the box puzzle, the checkerboard rooms and the area-5 bake-sale gate (flag / teleport, logged as such). The new-game intro (name entry) isn't played: runs start with `-mptest` in Kris's room. Most battles with `--inv` (HP top-up); K. Round rematch won without it, K. Round 1 and King lost without it (dodging is basic). | Host + 1 follower from the start: Light World, closet, cliffs, castle town, to the Lancer fight at the castle front, where it found the bug below (fixed). Further runs: see "MP runs" below. |
+| 2 | Started: Light World morning to the school (route WIP, see below). | not yet |
+| 3-5 | not started (room dumps and door graphs exist) | not yet |
+
+### Bugs found
+
+| # | Bug | Status |
+|---|---|---|
+| 1 | **Chapter 1 castle front (Lancer, enc 2): the cutscene leader is left in its scene for good, story desynced.** Both players run the same cutscene (the leader in state 1, the other "following" in state 2, playing its own copy). If the follower's copy reaches the fight first, it starts the battle, the story-battle record (GitHub #1/#2 guard) makes the leader's game remove its own copy of the scene as a repeat, but battle pulls were only sent from states 0 and 1, so the leader was never pulled in: the follower fought alone ("host left the battle; continuing alone"), the leader stood in the removed scene (interact 1, state 1) forever, plot 21 vs 30. Same family as user report 4 #1/#5 (one player's battle starts, the other softlocks). Found by the route bot in the first MP run (host + 1 follower, `work/play/1_follow1`). | **Fixed** (`mp_sync_tick`: a battle started in my game also pulls the others when I'm following a cutscene). Repro `tools/bossonce.sh 1 c1_castle_clientfirst` (both play the scene, the host reads slowly with `mashevery:20`): before FAIL (host never fought, host plot 21 / client 30), after PASS (client sends the pull from state 2, host joins, both fight once, the host watches the rest of the client's scene, both plot 30). |
+
+### Bot / route problems (not mod bugs)
+
+* Walking: the dark world's 2x hitbox in narrow spots (stairs, corners next to pushed blocks) still needs noclip now and then (logged `noclip-warp` in reports). The bot never walks through doors it isn't heading for any more (that sent it back down the castle stairs in a loop).
+* Followers in multiplayer use F8 (go to the host) when the host leaves through a scene rather than a door (the closet fall, the cliff).
+* Dodging: moves away from bullets near the SOUL; fine for most fights, not good enough for K. Round 1 or King without `--inv`.
+* Losing a battle without `--inv`: Game Over -> Continue loads a stale save in the test prefix; untested further.
+
+### Untested
+
+* Chapters 2-5 beyond the start of Chapter 2.
+* The MP scenarios other than "follow 1 client" (2 clients, both play, lag, idle, idlefor, rejoin, wander, 250 ms / 5% loss): the runner and report support them (`tools/playthrough.sh 1 chaos`), see "MP runs".
+
 ## User test report 7 (GitHub #1 and #2: boss fights start twice / again after winning), 2026-12-01
 
 Both by DimonOmel24 on GitHub:

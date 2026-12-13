@@ -5,7 +5,8 @@
 # player fought it exactly once, nobody crashed and everyone ends at the same story point.
 # Usage: bossonce.sh [nclients] [scenario...]       (default: all, 1 client)
 # Env: NETEM="delay 250ms loss 5%" (bad network on loopback, needs sudo tc), SHOTS="60 120",
-#      LATE=<seconds>: the last client joins that late (a player joining during the story/fight).
+#      LATE=<seconds>: the last client joins that late (a player joining during the story/fight),
+#      SLOW=<percent>: scale every scenario's time (e.g. 200 when the games run at half speed).
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 [ -f "$ROOT/work/env.sh" ] && . "$ROOT/work/env.sh"
 NC=${1:-1}; shift
@@ -42,6 +43,8 @@ if [ -n "$NETEM" ]; then
 fi
 for n in $LIST; do
   IFS='|' read -r CH SECS HT CT PL <<< "${S[$n]}"
+  # SLOW=<percent>: longer runs on a slow machine (two games under Wine here run at ~15 fps)
+  [ -n "$CH" ] && SECS=$(( SECS * ${SLOW:-100} / 100 ))
   [ -z "$CH" ] && { echo "unknown scenario $n"; continue; }
   OUT=$ROOT/work/boss/$n${TAG:-}
   [ -f "$ROOT/build/ch$CH.win" ] || "$ROOT/tools/build.sh" $CH

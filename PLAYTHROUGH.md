@@ -40,7 +40,9 @@ Options: `--secs` (time limit), `--inv` (SOUL takes no damage), `--fast FPS` (ga
 writing routes; the multiplayer timeouts are in frames, so don't use it for MP runs), `--netem
 "delay 250ms loss 5%"` (needs `sudo tc`), `--softlock S` (no progress for S seconds counts as a
 softlock; the run stops after 2xS), `--extra` / `--cextra` (more `-mptest` tokens for host /
-clients), `--shots N` (overview screenshot every N s).
+clients), `--shots N` (overview screenshot every N s), `--disp N` (first X display, default 91;
+the port moves along). Don't run other test scripts at the same time: most of them end with
+`pkill -x DELTARUNE.exe`, and all games share the Wine prefix (saves, `mp_route.json`).
 
 Client scenarios (`--scenario`): `follow` (walk after the host through the door graph, F8 when
 lost), `both` (clients play the route too), `lag` (client starts 90 s late), `idle` (never moves),
