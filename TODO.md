@@ -16,7 +16,7 @@ PLAYTHROUGH.md.
 
 | Chapter | Solo | Multiplayer (host + followers) |
 |---|---|---|
-| 1 | Whole chapter, in segments (`--from <leg>`): bedroom (test start) to the chapter end (`room_myroom_dark`, credits). All story battles; K. Round won with ACT; the castle's block puzzles, the suits puzzle, the forest maze and the Thrash Machine done properly. Shortcuts: the glow-tile puzzle, the box puzzle, the checkerboard rooms and the area-5 bake-sale gate (flag / teleport, logged as such). The new-game intro (name entry) isn't played: runs start with `-mptest` in Kris's room. Most battles with `--inv` (HP top-up); K. Round rematch won without it, K. Round 1 and King lost without it (dodging is basic). | Whole chapter except the very end, in 5 runs (host + 1 follower, `--inv`): start to the castle front (bug #1, fixed), castle front to the shop, the shop to the forest maze (bug #2, fixed), the forest to the prison (bug #3, fixed), castle 2F to after King (both rurus puzzles, Rouxls rematch, King; both at plot 240, same room, no desync). The fountain and the Light World ending are untested in MP (route gap for the King ending after kills, now routed, see below). See "MP runs". |
+| 1 | Whole chapter, in segments (`--from <leg>`): bedroom (test start) to the chapter end (`room_myroom_dark`, credits). All story battles; K. Round won with ACT; the castle's block puzzles, the suits puzzle, the forest maze and the Thrash Machine done properly. Shortcuts: the glow-tile puzzle, the box puzzle, the checkerboard rooms and the area-5 bake-sale gate (flag / teleport, logged as such). The new-game intro (name entry) isn't played: runs start with `-mptest` in Kris's room. Most battles with `--inv` (HP top-up); K. Round rematch won without it, K. Round 1 and King lost without it (dodging is basic). | Whole chapter, in 6 runs (host + 1 follower, `--inv`): start to the castle front (bug #1, fixed), castle front to the shop, the shop to the forest maze (bug #2, fixed), the forest to the prison (bug #3, fixed), castle 2F to after King (kills branch), King to the chapter end (no-kills branch: talks, fountain, Light World, `room_myroom_dark`). Both players end in the same room at the same plot in every run since the fixes. See "MP runs". |
 | 2 | Started: Light World morning to the school (route WIP, see below). | not yet |
 | 3-5 | not started (room dumps and door graphs exist) | not yet |
 
@@ -37,6 +37,7 @@ PLAYTHROUGH.md.
 | `1_follow1c` | shop -> forest maze | bug #2 (crash in `room_forest_maze2` after a pulled battle) |
 | `1_follow1d` | forest savepoint 2 -> castle 6F | OK through the maze (after #2), Susie & Lancer fight, the capture; bug #3 in the prison (client stuck in battle at plot 130) |
 | `1_follow1e` | castle 2F (plot 165) -> after King (plot 240) | OK: rurus 1 + 2, enc 30, Rouxls (27), King (40), both players same room and plot; stopped in `room_cc_prefountain` (route gap: King's ending after kills) |
+| `1_follow1f` | King (plot 175) -> chapter end | OK: King (40), the talks after King, the fountain, the Light World, both reach `room_myroom_dark` at plot 251 (route end in both games) |
 
 Reported softlocks in these runs are almost all the follower waiting for the host's scene or the bot
 idling at a route end; the report now ignores a watching / waiting client (state 3/4) until it has
