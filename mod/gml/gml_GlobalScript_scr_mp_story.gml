@@ -475,6 +475,17 @@ function mp_sb_pulled_battle_tick()
         scr_endcombat();
     with (obj_battlecontroller)
         instance_destroy();
+    // Ending it mid-turn leaves that turn's bullets: one hitting the SOUL after this crashed in
+    // scr_damage on the heroes' battle instances, already gone (Chapter 1 King, a client that
+    // rejoined during the fight). Remove them, and a few seconds of the game's own invulnerability
+    // (scr_damage does nothing while global.inv >= 0; counted down in the overworld too) for any the
+    // turn's bullet makers still make.
+    var cb = asset_get_index("obj_collidebullet");
+    if (cb >= 0)
+        with (cb)
+            instance_destroy();
+    if (variable_global_exists("inv"))
+        global.inv = max(global.inv, 90);
 }
 
 function mp_sb_tick()

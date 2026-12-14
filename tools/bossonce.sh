@@ -32,6 +32,7 @@ declare -A S=(
   [c1_kround_rebuild]="1|330|party,room:room_field_checkers7,plot:59,pos:560:240,walk:r:100:80,$B,crown:90,botact|party,room:room_field_checkers7,plot:59,$B,crown:90,rebuildafter:90|60"
   [c1_rouxls_rebuild]="1|300|party,room:room_cc_6f,plot:174,pos:400:200,walk:r:150:100,$B,weak|party,room:room_cc_6f,plot:174,pos:200:200,$B,weak,rebuildafter:60|175"
   [c1_king]="1|480|party,room:room_cc_kingbattle,plot:239,$B,weak|party,room:room_cc_6f,plot:239,$B,weak|240"
+  [c1_king_forceend]="1|600|party,room:room_cc_kingbattle,plot:239,$B,weak|party,room:room_cc_6f,plot:239,$B|240"
   # (c2_berdly: teleporting into the room crashes the game itself on the first frame, route flags not set)
   [c2_berdly]="2|330|party,room:room_dw_city_berdly,plot:78,$B,weak|party,room:room_dw_cyber_intro_1,plot:78,$B,weak|79"
   [c2_spamton]="2|330|party,room:room_dw_city_spamton_alley,plot:84,walk:r:100:60,$B,weak|party,room:room_dw_cyber_intro_1,plot:84,$B,weak|85"
