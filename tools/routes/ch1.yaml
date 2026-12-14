@@ -313,6 +313,20 @@ legs:
       - [walk, 1000, 200]
   # After the King: look at the fountain (241), talk to Ralsei (242) and to Susie and Lancer in the
   # throne room (243), then walk to the end of the King's room (obj_kingcutscene con 700): 244.
+  # Enemies killed in battle (flag 40 > 0 or flag 43 >= 2: obj_kingcutscene type 0; the route's default
+  # FIGHT kills random encounters): the King scene ends with flag 248 = 1, Ralsei leaves the party, none of
+  # the talks below. Plot 240 goes straight on through the fountain door to the fountain and the school
+  # (plot 250 there). No kills (type 1): the usual branch below.
+  - id: afterking_kills
+    room: room_cc_fountain
+    plot: [240, 240]
+    if: [[flag, 248, "==", 1], [inroom, room_school_unusedroom, "==", 0]]
+    do: []
+  - id: lw_school_kills
+    room: room_school_unusedroom
+    plot: [240, 240]
+    if: [[flag, 248, "==", 1]]
+    do: []
   - id: afterking
     room: room_cc_prefountain
     plot: [240, 240]

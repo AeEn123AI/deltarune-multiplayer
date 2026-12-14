@@ -72,7 +72,8 @@ class Game:
         mode = "a" if self.starts else "w"
         self.starts += 1
         self.proc = subprocess.Popen([os.path.join(ROOT, "tools/run_game.sh"), str(self.disp), os.path.join(ROOT, "build/game"),
-                                      str(self.a.chapter)] + args, stdout=open(self.log, mode), stderr=subprocess.STDOUT)
+                                      str(self.a.chapter)] + args, stdout=open(self.log, mode), stderr=subprocess.STDOUT,
+                                     env=dict(os.environ, WINEPREFIX=PREFIX))  # the prefix the route file went to
 
     def kill(self):
         # Only this game: its command line names its display's Xvfb? No - match its log-less args.
