@@ -17,7 +17,7 @@ PLAYTHROUGH.md.
 | Chapter | Solo | Multiplayer (host + followers) |
 |---|---|---|
 | 1 | Whole chapter, in segments (`--from <leg>`): bedroom (test start) to the chapter end (`room_myroom_dark`, credits). All story battles; K. Round won with ACT; the castle's block puzzles, the suits puzzle, the forest maze and the Thrash Machine done properly. Shortcuts: the glow-tile puzzle, the box puzzle, the checkerboard rooms and the area-5 bake-sale gate (flag / teleport, logged as such). The new-game intro (name entry) isn't played: runs start with `-mptest` in Kris's room. Most battles with `--inv` (HP top-up); K. Round rematch won without it, K. Round 1 and King lost without it (dodging is basic). | Whole chapter, in 6 runs (host + 1 follower, `--inv`): start to the castle front (bug #1, fixed), castle front to the shop, the shop to the forest maze (bug #2, fixed), the forest to the prison (bug #3, fixed), castle 2F to after King (kills branch), King to the chapter end (no-kills branch: talks, fountain, Light World, `room_myroom_dark`). Both players end in the same room at the same plot in every run since the fixes. See "MP runs". |
-| 2 | Started: Light World morning to the school (route WIP, see below). | not yet |
+| 2 | Light World morning to the closet (plot 0-7, earlier runs), then the castle town arrival to the Cyber Field entrance (plot 7-50: the classroom trip back to the Light World, the transformation, Ralsei's castle, Susie's room, the town scene, the school project, the library, into `room_dw_cyber_intro_1`), no issues. The Cyber Field and everything after it: not routed. | Host + 1 follower, arrival to the Cyber Field: OK, both at plot 50, no issues (`2_follow1`). Other scenarios: see "MP runs". |
 | 3-5 | not started (room dumps and door graphs exist) | not yet |
 
 ### Bugs found
@@ -28,7 +28,7 @@ PLAYTHROUGH.md.
 | 2 | **Chapter 1 forest maze: crash after a pulled battle when a scissor dancer's bullet hits** (`MPCRASH ... obj_overworldbulletparent User Defined 5 ... Unable to find instance ... scr_damage_all_overworld`, host, `room_forest_maze2`, plot 100). Overworld bullets that hit the whole party draw each hero's damage at `global.charinstance[i]`; the room's bullet makers set those to the overworld party when created, a battle replaces them with its hero instances and never puts them back, and followers can be rebuilt by the mod's pulls/rebuilds. The client touched a chase enemy, the host was pulled into the battle, and the next scissor hit after it crashed the host. Found by the route bot (`work/play/1_follow1c`, host + 1 follower). | **Fixed** (`mp_owdamage_fix`, prepended to `scr_damage_all_overworld` in every chapter, multiplayer only: a slot whose instance is gone is drawn at the player; the HP damage is unchanged). New test token `owhit:<n>` (Chapter 1: n frames after each battle, an overworld bullet hits the whole party). Repro `tools/mptest.sh 1 150 "party,kr,room:room_forest_maze2,plot:100,bot,weak,owhit:90,log,check" "party,kr,room:room_forest_maze2,plot:100,battle:18,bot,weak,log,check" 1`: before the fix the host crashes exactly as in the playthrough; after it the hit lands (HP 90/110/70 -> 30/50/10), no crash. (A first fix that only reset `charinstance` at the end of each battle still crashed on a missing follower.) |
 | 3 | **Chapter 1 prison (Susie & Lancer vs the guards, enc 20): a pulled player who is behind in the story never leaves the battle.** The client was watching the host's prison-cell cutscene (state 4), and shared-variable updates are queued until a player is free again (`mp_vars_can_sync`), so the host's plot changes in that scene (130 -> 152) hadn't been applied when the host's story battle pulled the client straight from watching into the battle. The host's story battle pulled it in, but with plot 130 the battle's story record (GitHub #1/#2 guard) was dropped as "story rewound", so when the host's scene ended the battle (this fight is closed by a cutscene, not won) the client's copy never ended: client in battle at plot 130 for good, host back in the overworld at 156. Found by the route bot (`work/play/1_follow1d`, host + 1 follower). | **Fixed** (`mp_sync_recv` / `mp_sync_try_pull`: a story battle pull takes the leader's plot when mine is behind, as cutscene pulls already did). Repro `SLOW=200 tools/bossonce.sh 1 c1_prison_behind` (client starts in `room_cc_5f` with a stale plot 130, `staleplot:153:130`): before FAIL (record dropped, client ends at plot 130 still in battle, host 156), after PASS ("story battle pull: plot 130 -> 153", both fight once and end at 156). Regression: `SLOW=200 tools/bossonce.sh 1 c1_prison c1_castle_clientfirst c1_kround c1_susie` and `2 c2_queen` (3 players) all PASS. |
 
-### MP runs (Chapter 1, host plays the route, 1 client follows, `--inv`)
+### MP runs (host plays the route, clients follow unless noted, `--inv`)
 
 | Run | From -> to | Result |
 |---|---|---|
@@ -38,6 +38,15 @@ PLAYTHROUGH.md.
 | `1_follow1d` | forest savepoint 2 -> castle 6F | OK through the maze (after #2), Susie & Lancer fight, the capture; bug #3 in the prison (client stuck in battle at plot 130) |
 | `1_follow1e` | castle 2F (plot 165) -> after King (plot 240) | OK: rurus 1 + 2, enc 30, Rouxls (27), King (40), both players same room and plot; stopped in `room_cc_prefountain` (route gap: King's ending after kills) |
 | `1_follow1f` | King (plot 175) -> chapter end | OK: King (40), the talks after King, the fountain, the Light World, both reach `room_myroom_dark` at plot 251 (route end in both games) |
+| `2_follow1` | Chapter 2 castle town arrival (plot 7) -> Cyber Field (50) | OK: Light World / Dark World trips, transformation, castle; both at plot 50, 0 issues |
+| `2_follow2` | same, host + 2 followers | OK: all three at plot 50, 0 issues |
+| `2_both` | same, the client plays the route too | OK: both play every scene, both reach the route end at plot 50 |
+| `2_lag` | same, the client idles the first 90 s | OK: catches up, plot 50 (one "softlock" = the scripted idle) |
+| `2_idlefor` | same, the client idles from 30 s to 5 min | OK: was following the host's scene in its game (state 2) while idle, caught up after, plot 50 |
+| `2_rejoin` | same, client killed at 5 min, rejoins 30 s later | OK: plot 50 after rejoining |
+| `2_wander` | same, the client walks around randomly and mashes | OK: plot 50 (ended in the next room) |
+| `2_net` | same, 250 ms delay / 5% loss on loopback | OK: plot 50, 0 issues |
+| `2_idle` | same, the client never presses anything | Host fine (plot 50). The client stays in its own arrival dialogue (the vanilla "walk everywhere so slowly?" text box in `room_dw_castle_area_1`, plot 7) for the whole run: pulls arrive but a player in their own dialogue isn't moved, and the shared story waits until they are free. Expected for an AFK player (see "Decisions"); what happens when they come back after a long time isn't tested. |
 
 Reported softlocks in these runs are almost all the follower waiting for the host's scene or the bot
 idling at a route end; the report now ignores a watching / waiting client (state 3/4) until it has
@@ -55,7 +64,7 @@ waited the softlock time.
 
 ### Untested
 
-* Chapters 2-5 beyond the start of Chapter 2.
+* Chapter 2 from the Cyber Field on; Chapters 3-5 (not routed: room dumps and door graphs exist).
 * The MP scenarios other than "follow 1 client" (2 clients, both play, lag, idle, idlefor, rejoin, wander, 250 ms / 5% loss): the runner and report support them (`tools/playthrough.sh 1 chaos`), see "MP runs".
 
 ## User test report 7 (GitHub #1 and #2: boss fights start twice / again after winning), 2026-12-01
