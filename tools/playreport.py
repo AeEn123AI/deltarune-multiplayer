@@ -199,7 +199,9 @@ def main():
             j = 0
             host_free_since = None
             last_rep = 0
+            c_since = None  # this player's current battle started at
             for ts, bat in cb:
+                c_since = (c_since or ts) if bat != "0" else None
                 while j + 1 < len(hb) and hb[j + 1][0] <= ts:
                     j += 1
                 if not hb:
@@ -211,10 +213,13 @@ def main():
                     host_free_since = None
                 if not hfree:
                     host_fought = True
-                if bat != "0" and host_free_since and ts - host_free_since > 30 and ts - last_rep > 300:
+                # (from the later of: the host leaving battle, this player's battle starting; a pull
+                # arrives a moment after the puller's battle started)
+                free_for = ts - max(host_free_since, c_since) if host_free_since and c_since else 0
+                if bat != "0" and free_for > 30 and ts - last_rep > 300:
                     last_rep = ts
                     if host_fought:
-                        issue("stuck-battle", n, ts, "%s still in a battle %ds after the host's ended" % (n, ts - host_free_since))
+                        issue("stuck-battle", n, ts, "%s still in a battle %ds after the host's ended" % (n, free_for))
                     else:
                         # (the host was never pulled into this player's battle)
                         issue("battle-alone", n, ts, "%s in a battle that the host (in %s, sst=%s ia=%s) never joined" % (

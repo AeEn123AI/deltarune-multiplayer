@@ -59,7 +59,7 @@ Output: `work/play/<chapter>_<mode>[_<scenario>]/`: `host.log`, `clientN.log`, `
 | crash | the mod's crash handler fired (`[MPCRASH]`: exception, room, plot) |
 | softlock | no progress (room, story, route leg, battle phase) for the softlock time (a client watching or waiting for the host's scene: only once it has waited that long) |
 | battle-twice | a story encounter started more than once in one game (`BATTLE-START`) |
-| stuck-battle | a client still in a battle 30 s after the host's battle ended |
+| stuck-battle | a client still in a battle 30 s after the host's battle ended (counted from the later of that and the client's own battle start) |
 | battle-alone | a client in a battle the host never joined (host free or stuck in its scene) |
 | desync-end | the players' story progress (plot) differs at the end of the run |
 | desync | shared state (plot, gold, party, flags, items, HP) differs between players for > 20 s while everyone is free |

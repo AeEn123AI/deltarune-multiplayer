@@ -561,6 +561,12 @@ function mp_battle_tick()
     }
     if (global.mp_b_active && !instance_exists(obj_battlecontroller))
         mp_battle_ended();
+    // (A battle finished alone after the host left it isn't active any more: log its end too.)
+    if (variable_global_exists("mp_b_alone") && global.mp_b_alone >= 0 && !instance_exists(obj_battlecontroller))
+    {
+        mp_log("BATTLE-END enc=" + string(global.mp_b_alone) + " alone room=" + room_get_name(room) + " plot=" + string(global.plot));
+        global.mp_b_alone = -1;
+    }
     // Nobody we follow is fighting: drop anything buffered from a battle we never joined.
     if (!global.mp_b_active && !mp_in_battle_scene() && (global.mp_role == 1 || (global.mp_pstate[0] & 1) == 0) && !is_array(global.mp_pull))
     {
@@ -918,6 +924,7 @@ function mp_client_gate_fallback()
             st[15 + s2] = global.monster[s2];
         }
         global.mp_b_active = 0;
+        global.mp_b_alone = global.mp_bid;
         global.mp_bwait = 1;
         global.mp_bgate_open = 1;
         with (obj_battlecontroller)
