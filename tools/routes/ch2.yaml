@@ -35,8 +35,33 @@ legs:
   # (story points from tools/sweepgen.py 2: the rooms whose objects check these plot values)
   - id: arrive
     room: room_dw_castle_area_2
-    plot: [7, 9]
+    plot: [7, 7]
     start: "room_dw_castle_area_1:7:duo"
+    do: []          # obj_ch2_scene4: Susie and Ralsei, plot 8; the way north is blocked until 9
+  # Plot 8: back to the Light World through the light in area 1 (obj_dw_leave: walk onto it),
+  # the classroom scene (obj_unusedclassevent) sets 9, back in through the closet in room_schooldoor
+  # (its readable becomes the doorway in Chapter 2): area 2 transforms (scene4 con 50, plot 10).
+  - id: leavedw
+    room: room_dw_castle_area_1
+    plot: [8, 8]
+    if: [[darkzone, 0, "==", 1]]
+    do:
+      - [walk, 300, 250]
+  - id: classroom
+    room: room_school_unusedroom
+    plot: [8, 8]
+    if: [[darkzone, 0, "==", 0]]
+    do: []
+  - id: backin
+    room: room_schooldoor
+    plot: [9, 9]
+    if: [[darkzone, 0, "==", 0]]
+    do:
+      - [use, obj_dw_transition_interactable]
+  - id: arrive2
+    room: room_dw_castle_area_2
+    plot: [9, 9]
+    if: [[darkzone, 0, "==", 1]]
     do: []
   - id: transformed
     room: room_dw_castle_area_2_transformed
@@ -48,29 +73,38 @@ legs:
     do: []
   - id: castle2f
     room: room_dw_ralsei_castle_2f
-    plot: [13, 14]
-    do: []
+    plot: [13, 13]
+    do:
+      - [walk, 400, 300]   # past x 210: obj_ch2_room_castle_2f, plot 14
   - id: susieroom
     room: room_dw_castle_rooms_susie
+    plot: [14, 14]
+    do: []          # obj_ch2_room_castle_susie: plot 15
+  - id: townsouth
+    room: room_dw_castle_area_2_transformed
     plot: [15, 15]
-    do: []
+    do:
+      - [walk, 720, 1260]   # obj_ch2_scene6 (Lancer, Rouxls, Starwalker...): plot 16
   - id: area1
     room: room_dw_castle_area_1
-    plot: [16, 18]
-    do: []
-  # ---------------------------------------------------------------- Light World: library
+    plot: [16, 16]
+    if: [[darkzone, 0, "==", 1]]
+    do:
+      - [walk, 300, 250]   # obj_dw_leave: back to the Light World
+  # ---------------------------------------------------------------- Light World: the library
+  - id: schoolproject
+    room: room_schooldoor
+    plot: [16, 16]
+    if: [[darkzone, 0, "==", 0]]
+    do: []          # obj_ch2_scene7 (the project): plot 17
   - id: library2
     room: room_library
-    plot: [19, 19]
-    do: []
-  - id: complab
-    room: room_lw_computer_lab
-    plot: [20, 32]
-    start: "room_library:20:light"
-    do: []          # the computer lab is the way into the second Dark World (cyber field)
+    plot: [17, 19]
+    start: "room_schooldoor:17:light"
+    do: []          # obj_ch2_scene8: plot 20, straight into the second Dark World (room_dw_cyber_intro_1)
   - id: cyber1
     room: room_dw_cyber_intro_1
-    plot: [33, 49]
+    plot: [20, 49]
     do: []
   - id: end
     room: room_dw_cyber_intro_1

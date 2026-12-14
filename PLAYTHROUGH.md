@@ -88,7 +88,7 @@ legs:
   - id: kround                      # unique
     room: room_field_checkersboss   # where this leg happens (the bot walks there through doors first)
     plot: [55, 59]                  # story progress range (global.plot)
-    if: [[flag, 237, "==", 0]]      # more conditions: flag, var, char, inroom, exists, done
+    if: [[flag, 237, "==", 0]]      # more conditions: flag, var, char, inroom, exists, done, darkzone ([darkzone, 0, "==", 1]: in a Dark World)
     once: room                      # (1 = only once; room = once per visit of the room)
     start: "room_field_checkers7:59:full"   # where --from starts
     choices: [0, 1]                 # answers for the dialogue choices during this leg (default 0)

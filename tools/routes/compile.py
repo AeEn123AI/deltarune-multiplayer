@@ -31,14 +31,38 @@ def door_code_maps(ch):
             continue
         code = open(os.path.join(d, fn), errors="ignore").read()
         mp = {}
-        # Top-level "if (room == A)" blocks; the first room_goto(B) inside is the destination.
+        # Top-level "if (room == A)" blocks: [(conditions, B)] for each room_goto(B) inside. Doors that
+        # share a room are told apart by the door's position: "if (x > 240 && x < 340)" before the
+        # room_goto (Chapter 2 castle 2F); a room_goto after an "else" is the fallback.
         for blk in re.split(r"\n(?=if \(room == )", "\n" + code):
             h = re.match(r"if \(room == (\w+)\)", blk)
-            g = re.search(r"room_goto\((room_\w+)\)", blk)
-            if h and g:
-                mp[h.group(1)] = g.group(1)
+            if not h:
+                continue
+            ents, prev = [], h.end()
+            for g in re.finditer(r"room_goto\((room_\w+)\)", blk):
+                seg = blk[prev:g.start()]
+                prev = g.end()
+                conds = None
+                ifs = list(re.finditer(r"if \(([^\n]*)\)\s*\n", seg))
+                if ifs and "else" not in seg[ifs[-1].end():]:
+                    conds = re.findall(r"\b([xy]) (<=|>=|<|>) (-?\d+)", ifs[-1].group(1))
+                ents.append((conds or [], g.group(1)))
+            if ents:
+                mp[h.group(1)] = ents
         out[m.group(1)] = mp
     return out
+
+
+def pick_dest(ents, inst):
+    """The destination for a door instance at inst's x/y: the first entry whose conditions hold."""
+    ops = {"<": lambda a, b: a < b, ">": lambda a, b: a > b, "<=": lambda a, b: a <= b, ">=": lambda a, b: a >= b}
+    for conds, dest in ents:
+        if conds and all(ops[o](inst.get(v, 0), int(n)) for v, o, n in conds):
+            return dest
+    for conds, dest in ents:
+        if not conds:
+            return dest
+    return ents[0][1]
 
 
 def doors(ch, d, route):
@@ -50,13 +74,13 @@ def doors(ch, d, route):
             if not R.is_door(d, i):
                 continue
             dest = R.door_dest(d, r["name"], i)
-            if dest is None:
-                dest = maps.get(i["obj"], {}).get(r["name"])
+            if dest is None and r["name"] in maps.get(i["obj"], {}):
+                dest = pick_dest(maps[i["obj"]][r["name"]], i)
             if dest is None:
                 # obj_doorw_musfade is the musfade version of obj_doorW, etc.
                 for k, mp in maps.items():
                     if k.lower() == i["obj"].lower().replace("_musfade", "") and r["name"] in mp:
-                        dest = mp[r["name"]]
+                        dest = pick_dest(mp[r["name"]], i)
             b = R.box(d, i)
             if dest and b and dest in d["order"]:
                 lst.append(b + [dest])
